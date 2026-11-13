@@ -1,0 +1,168 @@
+.ngw-webmap-photo-panel {
+  display: flex;
+  position: relative;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+
+  > .strip {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+
+    > .track {
+      position: relative;
+      height: 100%;
+
+      > .cell {
+        position: absolute;
+        inset-block-start: 0;
+
+        > .ngw-webmap-photo-item {
+          width: 100%;
+          height: 100%;
+        }
+      }
+    }
+  }
+
+  &::before,
+  &::after {
+    position: absolute;
+    opacity: 0;
+    z-index: 2;
+    inset-block-end: var(--scrollbar-reserve, 0px);
+    inset-block-start: 0;
+    width: 24px;
+    pointer-events: none;
+    content: "";
+  }
+
+  &::before {
+    inset-inline-start: 0;
+    background: linear-gradient(to right, rgba(0, 0, 0, 0.18), transparent);
+  }
+
+  &::after {
+    inset-inline-end: 0;
+    background: linear-gradient(to left, rgba(0, 0, 0, 0.18), transparent);
+  }
+
+  &.shadow-start::before,
+  &.shadow-end::after {
+    opacity: 1;
+  }
+
+  > .loading {
+    position: absolute;
+    inset: 0;
+  }
+
+  > .placeholder {
+    display: flex;
+    position: absolute;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 12px;
+    inset: 0;
+    padding: 16px;
+    color: var(--text-secondary);
+    text-align: center;
+
+    > svg.icon {
+      color: var(--icon-color);
+      font-size: 48px;
+    }
+  }
+}
+
+.ngw-webmap-photo-item {
+  position: relative;
+  cursor: pointer;
+  border-radius: 10px;
+  background-color: var(--divider-color);
+  aspect-ratio: 1;
+  overflow: hidden;
+
+  &::before {
+    position: absolute;
+    z-index: 4;
+    inset: 0;
+    border: 1px solid var(--divider-color);
+    border-radius: inherit;
+    pointer-events: none;
+    content: "";
+  }
+
+  .ant-image-cover,
+  .ant-image-mask {
+    display: none;
+  }
+
+  > .open {
+    display: flex;
+    position: absolute;
+    justify-content: center;
+    align-items: center;
+    opacity: 0;
+    z-index: 3;
+    clip-path: polygon(0 0, 100% 0, 100% 100%);
+    cursor: pointer;
+    inset-block-start: 0;
+    inset-inline-end: 0;
+    border: none;
+    background-color: rgba(0, 0, 0, 0.45);
+    padding: 0 0 calc(35% / 3) calc(35% / 3);
+    width: 35%;
+    height: 35%;
+    color: #fff;
+    font-size: 18px;
+
+    &:hover {
+      background-color: var(--ant-color-primary);
+    }
+  }
+
+  &:hover > .open {
+    opacity: 1;
+  }
+
+  .placeholder {
+    display: flex;
+    position: absolute;
+    justify-content: center;
+    align-items: center;
+    inset: 0;
+
+    > svg.icon {
+      color: var(--icon-color);
+      font-size: 32px;
+    }
+  }
+
+  .ant-image {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+
+    > .ant-image-img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      color: transparent;
+    }
+  }
+
+  &.selected::after {
+    position: absolute;
+    z-index: 4;
+    inset: 0;
+    border: 2px solid var(--ant-color-primary);
+    border-radius: inherit;
+    pointer-events: none;
+    content: "";
+  }
+}

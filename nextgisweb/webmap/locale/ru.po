@@ -825,6 +825,7 @@ msgid "Select panels"
 msgstr "Выберите панели"
 
 #: nodepkg/panel/share/SharePanel.tsx:120
+#: nodepkg/webmap-photo-tab/sort/SortTool.tsx:23
 msgid "None"
 msgstr "Нет"
 
@@ -908,6 +909,18 @@ msgstr "Google Street View"
 #: nodepkg/panorama/provider/plugin.ts:27
 msgid "Yandex Panorama"
 msgstr "Яндекс Панорама"
+
+#: nodepkg/photo/PhotoItem.tsx:17
+msgid "Open"
+msgstr "Открыть"
+
+#: nodepkg/photo/PhotoPanel.tsx:36
+msgid "No photos to display"
+msgstr "Нет фотографий для отображения"
+
+#: nodepkg/photo/PhotoPanel.tsx:40
+msgid "Failed to load photos"
+msgstr "Не удалось загрузить фотографии"
 
 #: nodepkg/plugin/feature-layer/FeatureLayerPlugin.tsx:20
 msgid "Feature table"
@@ -1016,6 +1029,14 @@ msgstr "Введите координаты"
 #: nodepkg/plugin/layer-export/LayerExportPlugin.tsx:45
 msgid "Export"
 msgstr "Экспорт"
+
+#: nodepkg/plugin/layer-photo/LayerPhotoPlugin.tsx:25
+msgid "Photos of {}"
+msgstr "Фотографии слоя {}"
+
+#: nodepkg/plugin/layer-photo/LayerPhotoPlugin.tsx:56
+msgid "Watch photos"
+msgstr "Смотреть фотографии"
 
 #: nodepkg/plugin/layer-properties/LayerPropertiesModal.tsx:18
 msgid "Layer properties"
@@ -1356,6 +1377,30 @@ msgstr "Выбранный объект не имеет геометрии"
 #: nodepkg/webmap-panorama-tab/WebMapPanorama.tsx:28 view.py:148
 msgid "Panorama"
 msgstr "Панорама"
+
+#: nodepkg/webmap-photo-tab/extent-filter/ExtentFilterTool.tsx:17
+msgid "Leave visible"
+msgstr "Оставить видимые"
+
+#: nodepkg/webmap-photo-tab/extent-filter/ExtentFilterTool.tsx:18
+msgid "Failed to filter photos by map extent"
+msgstr "Не удалось отфильтровать фотографии по охвату карты"
+
+#: nodepkg/webmap-photo-tab/sort/SortTool.tsx:19
+msgid "Sort"
+msgstr "Сортировка"
+
+#: nodepkg/webmap-photo-tab/sort/SortTool.tsx:20
+msgid "Failed to sort photos by location"
+msgstr "Не удалось отсортировать фотографии по местоположению"
+
+#: nodepkg/webmap-photo-tab/sort/SortTool.tsx:24
+msgid "West to east"
+msgstr "С запада на восток"
+
+#: nodepkg/webmap-photo-tab/sort/SortTool.tsx:25
+msgid "North to south"
+msgstr "С севера на юг"
 
 #: nodepkg/webmap-tabs/WebMapTabs.tsx:16
 msgid "Loading"
