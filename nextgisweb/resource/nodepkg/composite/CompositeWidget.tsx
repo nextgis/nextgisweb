@@ -168,43 +168,47 @@ const CompositeWidget = observer(
       const actions: ActionToolbarAction[] = [];
 
       if (operation === "create") {
-        actions.push(
-          <Space.Compact key="create">
-            <Button
-              type="primary"
-              disabled={inProgress}
-              onClick={() => submit(false)}
-            >
-              {msgCreate}
-            </Button>
+        actions.push({
+          type: "component",
+          key: "create",
+          content: (
+            <Space.Compact>
+              <Button
+                type="primary"
+                disabled={inProgress}
+                onClick={() => submit(false)}
+              >
+                {msgCreate}
+              </Button>
 
-            <Dropdown
-              menu={{
-                items: [
-                  {
-                    key: "create_edit",
-                    label: msgCreateEdit,
-                    icon: <EditIcon />,
-                    onClick: () => submit(true),
-                  },
-                ],
-              }}
-              disabled={inProgress}
-            >
-              <Button type="primary" icon={<EllipsisOutlined />} />
-            </Dropdown>
-          </Space.Compact>
-        );
+              <Dropdown
+                menu={{
+                  items: [
+                    {
+                      key: "create_edit",
+                      label: msgCreateEdit,
+                      icon: <EditIcon />,
+                      onClick: () => submit(true),
+                    },
+                  ],
+                }}
+                disabled={inProgress}
+              >
+                <Button type="primary" icon={<EllipsisOutlined />} />
+              </Dropdown>
+            </Space.Compact>
+          ),
+        });
       } else if (operation === "update") {
-        actions.push(
-          <SaveButton
-            key="save"
-            disabled={inProgress}
-            onClick={() => submit(false)}
-          >
-            {msgSave}
-          </SaveButton>
-        );
+        actions.push({
+          type: "component",
+          key: "save",
+          content: (
+            <SaveButton disabled={inProgress} onClick={() => submit(false)}>
+              {msgSave}
+            </SaveButton>
+          ),
+        });
       }
       if (actionsProp) {
         actions.push(...actionsProp);

@@ -75,12 +75,15 @@ const ConfigPanel = observer<{
         borderBlockEnd
         actions={[
           {
+            type: "button",
             key: "back",
-            type: "text",
-            title: msgBack,
-            icon: <ArrowBackIcon />,
-            disabled,
-            action: onBack,
+            button: {
+              type: "text",
+              title: msgBack,
+              icon: <ArrowBackIcon />,
+              disabled,
+              action: onBack,
+            },
           },
         ]}
       />

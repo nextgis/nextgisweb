@@ -221,28 +221,36 @@ export const FeatureEditorWidget = observer(
 
     const toolbarProps: Partial<ActionToolbarProps> = useMemo(() => {
       const actions: ActionToolbarAction[] = [
-        <SaveButton
-          disabled={!items.length || (allowEmpty ? false : !dirty)}
-          key="save"
-          loading={saving}
-          onClick={onSaveClick}
-        >
-          {mode === "save" ? msgSave : okBtnMsg}
-        </SaveButton>,
+        {
+          type: "component",
+          key: "save",
+          content: (
+            <SaveButton
+              disabled={!items.length || (allowEmpty ? false : !dirty)}
+              loading={saving}
+              onClick={onSaveClick}
+            >
+              {mode === "save" ? msgSave : okBtnMsg}
+            </SaveButton>
+          ),
+        },
       ];
       const rightActions: ActionToolbarAction[] = [];
       if (dirty) {
-        rightActions.push(
-          <Button
-            key="reset"
-            onClick={() => {
-              store.reset();
-            }}
-            icon={<ResetIcon />}
-          >
-            {msgReset}
-          </Button>
-        );
+        rightActions.push({
+          type: "component",
+          key: "reset",
+          content: (
+            <Button
+              onClick={() => {
+                store.reset();
+              }}
+              icon={<ResetIcon />}
+            >
+              {msgReset}
+            </Button>
+          ),
+        });
       }
 
       return {

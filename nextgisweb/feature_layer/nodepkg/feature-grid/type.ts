@@ -49,6 +49,7 @@ export interface FeatureGridProps {
   canCreate?: boolean;
   queryParams?: QueryParams;
   selectedIds?: number[];
+  rightActions?: ActionToolbarAction<ActionProps>[];
   editOnNewPage?: boolean;
   cleanSelectedOnFilter?: boolean;
   globalFilterExpression?: FilterExpressionString;

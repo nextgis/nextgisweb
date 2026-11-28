@@ -1,9 +1,11 @@
+import { observer } from "mobx-react-lite";
 import { lazy, useState } from "react";
 
 import settings from "@nextgisweb/feature-layer/client-settings";
-import { useShowModal } from "@nextgisweb/gui";
-import { Button, Checkbox, Dropdown } from "@nextgisweb/gui/antd";
-import type { DropdownProps, SizeType } from "@nextgisweb/gui/antd";
+import type { useShowModal } from "@nextgisweb/gui";
+import { ActionToolbarButton } from "@nextgisweb/gui/action-toolbar";
+import { Checkbox, Dropdown } from "@nextgisweb/gui/antd";
+import type { DropdownProps } from "@nextgisweb/gui/antd";
 import { ExportIcon } from "@nextgisweb/gui/icon";
 import { gettext } from "@nextgisweb/pyramid/i18n";
 import { ComputeMapExtent } from "@nextgisweb/webmap/component/ComputeMapExtent";
@@ -11,13 +13,13 @@ import { useOptionalDisplayContext } from "@nextgisweb/webmap/display/context";
 
 import { useExportFeatureLayer } from "../../hook/useExportFeatureLayer";
 import type { ExportFeatureLayerOptions } from "../../hook/useExportFeatureLayer";
+import type { FeatureGridStore } from "../FeatureGridStore";
 import type { QueryParams } from "../hook/useFeatureTable";
 
 interface ExportActionProps {
-  id: number;
-  queryParams: QueryParams | null;
-  size?: SizeType;
-  isFit?: boolean;
+  store: Pick<FeatureGridStore, "id" | "queryParams" | "size">;
+  showLabel?: boolean;
+  showModal: ReturnType<typeof useShowModal>["showModal"];
 }
 
 const { exportFormats } = settings;
@@ -41,15 +43,10 @@ const filterKeys: (keyof QueryParams)[] = [
   "intersects",
 ];
 
-export const ExportAction = ({
-  id,
-  size = "middle",
-  isFit,
-  queryParams,
-}: ExportActionProps) => {
+function ExportActionView({ store, showLabel, showModal }: ExportActionProps) {
+  const { id, queryParams, size = "middle" } = store;
   const [useFilters, setUseFilters] = useState(true);
   const { exportFeatureLayer, exportLoading } = useExportFeatureLayer({ id });
-  const { showModal, modalHolder } = useShowModal();
   const displayContext = useOptionalDisplayContext();
 
   const isFilterSet = filterKeys.some((key) => !!queryParams?.[key]);
@@ -98,31 +95,34 @@ export const ExportAction = ({
   };
 
   return (
-    <>
-      {modalHolder}
-      <Dropdown
-        menu={menuProps}
-        popupRender={
-          isFilterSet
-            ? (menu) => (
-                <div className="ant-dropdown-menu">
-                  <Checkbox
-                    className="ant-dropdown-menu-item"
-                    checked={useFilters}
-                    onChange={(e) => setUseFilters(e.target.checked)}
-                  >
-                    {msgUseFilters}
-                  </Checkbox>
-                  {menu}
-                </div>
-              )
-            : undefined
-        }
+    <Dropdown
+      menu={menuProps}
+      popupRender={
+        isFilterSet
+          ? (menu) => (
+              <div className="ant-dropdown-menu">
+                <Checkbox
+                  className="ant-dropdown-menu-item"
+                  checked={useFilters}
+                  onChange={(e) => setUseFilters(e.target.checked)}
+                >
+                  {msgUseFilters}
+                </Checkbox>
+                {menu}
+              </div>
+            )
+          : undefined
+      }
+    >
+      <ActionToolbarButton
+        icon={<ExportIcon />}
+        size={size}
+        loading={exportLoading}
       >
-        <Button icon={<ExportIcon />} size={size} loading={exportLoading}>
-          {isFit && msgExport}
-        </Button>
-      </Dropdown>
-    </>
+        {showLabel && msgExport}
+      </ActionToolbarButton>
+    </Dropdown>
   );
-};
+}
+
+export const ExportAction = observer(ExportActionView);

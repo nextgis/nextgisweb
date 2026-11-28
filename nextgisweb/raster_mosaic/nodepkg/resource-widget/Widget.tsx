@@ -4,6 +4,7 @@ import { useMemo } from "react";
 
 import { FileUploaderButton } from "@nextgisweb/file-upload/file-uploader";
 import { ActionToolbar } from "@nextgisweb/gui/action-toolbar";
+import type { ActionToolbarAction } from "@nextgisweb/gui/action-toolbar";
 import { message } from "@nextgisweb/gui/antd";
 import { EdiTable } from "@nextgisweb/gui/edi-table";
 import type { EdiTableColumn } from "@nextgisweb/gui/edi-table/type";
@@ -31,18 +32,23 @@ const columns: EdiTableColumn<File>[] = [
 
 export const Widget: EditorWidget<Store> = observer(({ store }) => {
   const [messageApi, contextHolder] = message.useMessage();
-  const actions = useMemo(
+  const actions = useMemo<ActionToolbarAction[]>(
     () => [
-      <FileUploaderButton
-        key="file"
-        multiple={true}
-        accept=".tiff,.tif"
-        onChange={(value) => {
-          if (!value) return;
-          showError(store.appendFiles(value), messageApi);
-        }}
-        uploadText={gettext("Upload")}
-      />,
+      {
+        type: "component",
+        key: "file",
+        content: (
+          <FileUploaderButton
+            multiple={true}
+            accept=".tiff,.tif"
+            onChange={(value) => {
+              if (!value) return;
+              showError(store.appendFiles(value), messageApi);
+            }}
+            uploadText={gettext("Upload")}
+          />
+        ),
+      },
     ],
     [messageApi, store]
   );

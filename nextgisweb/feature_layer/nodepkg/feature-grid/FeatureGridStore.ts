@@ -18,6 +18,7 @@ export class FeatureGridStore {
   @observableRef accessor versioning: boolean = false;
   @observableRef accessor size: SizeType = "middle";
   @observableRef accessor actions: ActionToolbarAction<ActionProps>[] = [];
+  @observableRef accessor rightActions: ActionToolbarAction<ActionProps>[] = [];
   @observableRef accessor version: number = 0;
   @observableRef accessor readonly: boolean = true;
   @observableRef accessor canCreate: boolean = true;
@@ -56,6 +57,7 @@ export class FeatureGridStore {
     this.id = props.id;
     this.size = props.size ?? this.size;
     this.actions = props.actions ?? this.actions;
+    this.rightActions = props.rightActions ?? this.rightActions;
     this.version = props.version ?? this.version;
     this.readonly = props.readonly ?? this.readonly;
     this.canCreate = props.canCreate ?? this.canCreate;

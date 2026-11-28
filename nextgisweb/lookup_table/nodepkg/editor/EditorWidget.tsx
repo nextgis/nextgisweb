@@ -143,43 +143,59 @@ export const EditorWidget: IEditorWidget<EditorStore> = observer(
           pad
           borderBlockEnd
           actions={[
-            () => (
-              <Button icon={<ImportIcon />} onClick={handleImportClick}>
-                {msgImport}
-              </Button>
-            ),
             {
-              icon: <ExportIcon />,
-              title: msgExport,
-              onClick: exportLookup,
+              type: "component",
+              key: "import",
+              content: () => (
+                <Button icon={<ImportIcon />} onClick={handleImportClick}>
+                  {msgImport}
+                </Button>
+              ),
             },
-            () => (
-              <Space.Compact>
-                <Select
-                  prefix={<SortIcon />}
-                  title={msgSort}
-                  options={sortSelectOptions}
-                  popupMatchSelectWidth={false}
-                  value={sort}
-                  onChange={setSort}
-                />
-                {!isSorted && (
-                  <Button
-                    icon={<ReorderIcon />}
-                    title={msgResort}
-                    onClick={() => setSort()}
+            {
+              type: "button",
+              key: "export",
+              button: {
+                icon: <ExportIcon />,
+                title: msgExport,
+                onClick: exportLookup,
+              },
+            },
+            {
+              type: "component",
+              key: "sort",
+              content: () => (
+                <Space.Compact>
+                  <Select
+                    prefix={<SortIcon />}
+                    title={msgSort}
+                    options={sortSelectOptions}
+                    popupMatchSelectWidth={false}
+                    value={sort}
+                    onChange={setSort}
                   />
-                )}
-              </Space.Compact>
-            ),
+                  {!isSorted && (
+                    <Button
+                      icon={<ReorderIcon />}
+                      title={msgResort}
+                      onClick={() => setSort()}
+                    />
+                  )}
+                </Space.Compact>
+              ),
+            },
           ]}
           rightActions={[
             {
-              title: msgClear,
-              icon: <ClearIcon />,
-              danger: true,
-              disabled: !store.items.length,
-              onClick: store.clear,
+              type: "button",
+              key: "clear",
+              button: {
+                title: msgClear,
+                icon: <ClearIcon />,
+                danger: true,
+                disabled: !store.items.length,
+                onClick: store.clear,
+              },
             },
           ]}
         />

@@ -6,6 +6,7 @@ import { useFileUploader } from "@nextgisweb/file-upload";
 import { FileUploaderButton } from "@nextgisweb/file-upload/file-uploader";
 import type { UploaderMeta } from "@nextgisweb/file-upload/file-uploader/type";
 import { ActionToolbar } from "@nextgisweb/gui/action-toolbar";
+import type { ActionToolbarAction } from "@nextgisweb/gui/action-toolbar";
 import { Button, Input, Table, Upload, message } from "@nextgisweb/gui/antd";
 import { RemoveIcon } from "@nextgisweb/gui/icon";
 import { formatSize } from "@nextgisweb/gui/util";
@@ -93,13 +94,15 @@ const AttachmentEditor = observer(
       [updateField]
     );
 
-    const actions = useMemo(
+    const actions = useMemo<ActionToolbarAction[]>(
       () => [
-        <FileUploaderButton
-          key="file-uploader-button"
-          multiple={multiple}
-          onChange={onChange}
-        />,
+        {
+          type: "component",
+          key: "file-uploader-button",
+          content: (
+            <FileUploaderButton multiple={multiple} onChange={onChange} />
+          ),
+        },
       ],
       [multiple, onChange]
     );

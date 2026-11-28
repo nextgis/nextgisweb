@@ -4,9 +4,11 @@ import type { DependencyList, RefObject } from "react";
 export function useFit({
   ref,
   deps,
+  enabled = true,
 }: {
   ref: RefObject<HTMLDivElement | null>;
   deps?: DependencyList;
+  enabled?: boolean;
 }) {
   const [isFit, setIsFit] = useState(true);
   const isFitStopRef = useRef<number>(undefined);
@@ -50,7 +52,7 @@ export function useFit({
   useEffect(() => {
     const element = ref.current;
     isFitStopRef.current = undefined;
-    if (!element) {
+    if (!enabled || !element) {
       return;
     }
 
@@ -59,7 +61,7 @@ export function useFit({
     return () => {
       resizeObserver.disconnect();
     };
-  }, [checkFit, ref, deps]);
+  }, [checkFit, ref, deps, enabled]);
 
   return isFit;
 }

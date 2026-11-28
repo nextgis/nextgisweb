@@ -96,14 +96,19 @@ export function FeatureEditorModal({
           }}
           toolbar={{
             rightActions: [
-              <Button
-                key="reset"
-                onClick={(e) =>
-                  handleClose(e as Parameters<HandleCloseType>[0])
-                }
-              >
-                {msgCancel}
-              </Button>,
+              {
+                type: "component",
+                key: "cancel",
+                content: (
+                  <Button
+                    onClick={(e) =>
+                      handleClose(e as Parameters<HandleCloseType>[0])
+                    }
+                  >
+                    {msgCancel}
+                  </Button>
+                ),
+              },
             ],
           }}
         />

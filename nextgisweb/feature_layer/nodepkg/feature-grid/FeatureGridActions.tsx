@@ -3,10 +3,13 @@ import { lazy, useCallback, useMemo } from "react";
 import type { ReactNode } from "react";
 
 import { useShowModal } from "@nextgisweb/gui";
-import { ActionToolbar } from "@nextgisweb/gui/action-toolbar";
+import {
+  ActionToolbar,
+  ActionToolbarButton,
+} from "@nextgisweb/gui/action-toolbar";
 import type {
   ActionToolbarAction,
-  CreateButtonActionProps,
+  ActionToolbarRenderProps,
 } from "@nextgisweb/gui/action-toolbar";
 import { Button, Input, Space } from "@nextgisweb/gui/antd";
 import { useConfirm } from "@nextgisweb/gui/hook/useConfirm";
@@ -34,6 +37,7 @@ import { ExportAction } from "./component/ExportAction";
 import type { ActionProps } from "./type";
 
 import FilterAltIcon from "@nextgisweb/icon/material/filter_alt/outline";
+import VisibilityIcon from "@nextgisweb/icon/material/visibility";
 
 const msgOpenTitle = gettext("Open");
 const msgOpenOnNewPage = gettext("Open on a new page");
@@ -53,10 +57,12 @@ export const FeatureGridActions = observer(
     store,
     children,
     editorProps,
+    rightActions: extraActions = [],
   }: {
     store: FeatureGridStore;
     children?: ReactNode;
     editorProps?: FeatureEditorWidgetProps;
+    rightActions?: ActionToolbarAction<ActionProps>[];
   }) => {
     const {
       id,
@@ -66,6 +72,7 @@ export const FeatureGridActions = observer(
       canCreate,
       queryParams,
       selectedIds,
+      rightActions: propRightActions,
       editOnNewPage,
       filterExpression,
       beforeDelete,
@@ -159,41 +166,55 @@ export const FeatureGridActions = observer(
     }, [showModal, id, filterExpression, handleFilterApply]);
 
     const defActions: ActionToolbarAction<ActionProps>[] = [
-      (props: CreateButtonActionProps) => (
-        <Space.Compact key="feature-item-open">
-          <Button
-            title={props.isFit ? undefined : msgOpenTitle}
-            disabled={!selectedIds.length}
-            size={size}
-            onClick={onOpenClick}
-          >
-            {props.isFit && msgOpenTitle}
-          </Button>
+      {
+        type: "component",
+        key: "feature-item-open",
+        priority: 2,
+        content: ({ mode }) => (
+          <Space.Compact block={mode === "overflow"}>
+            <ActionToolbarButton
+              title={mode === "compact" ? msgOpenTitle : undefined}
+              disabled={!selectedIds.length}
+              size={size}
+              onClick={onOpenClick}
+              icon={mode === "full" ? undefined : <VisibilityIcon />}
+            >
+              {mode !== "compact" && msgOpenTitle}
+            </ActionToolbarButton>
 
-          <Button
-            title={msgOpenOnNewPage}
-            key="open-new-page"
-            disabled={!selectedIds.length}
-            size={size}
-            onClick={() => {
-              if (selectedIds.length) {
-                goTo("feature_layer.feature.show");
-              }
-            }}
-            icon={<OpenInNewIcon />}
-          />
-        </Space.Compact>
-      ),
+            {mode === "full" && (
+              <Button
+                key="open-new-page"
+                title={msgOpenOnNewPage}
+                disabled={!selectedIds.length}
+                size={size}
+                onClick={() => {
+                  if (selectedIds.length) {
+                    goTo("feature_layer.feature.show");
+                  }
+                }}
+                icon={<OpenInNewIcon />}
+              />
+            )}
+          </Space.Compact>
+        ),
+      },
     ];
 
     if (!readonly) {
       defActions.push(
-        ...[
-          (props: CreateButtonActionProps) => (
-            <Space.Compact key="feature-item-edit">
+        {
+          type: "component",
+          key: "feature-item-edit",
+          priority: 2,
+          content: ({ mode }) => (
+            <Space.Compact
+              orientation={mode === "overflow" ? "vertical" : "horizontal"}
+              block={mode === "overflow"}
+            >
               {canCreate && (
-                <Button
-                  title={props.isFit ? undefined : msgCreate}
+                <ActionToolbarButton
+                  title={mode === "compact" ? msgCreate : undefined}
                   size={size}
                   icon={<AddIcon />}
                   onClick={() => {
@@ -206,11 +227,11 @@ export const FeatureGridActions = observer(
                     });
                   }}
                 >
-                  {props.isFit && msgCreate}
-                </Button>
+                  {mode !== "compact" && msgCreate}
+                </ActionToolbarButton>
               )}
-              <Button
-                title={props.isFit ? undefined : msgEditTitle}
+              <ActionToolbarButton
+                title={mode === "compact" ? msgEditTitle : undefined}
                 disabled={!selectedIds.length}
                 size={size}
                 icon={<EditIcon />}
@@ -233,12 +254,12 @@ export const FeatureGridActions = observer(
                   }
                 }}
               >
-                {props.isFit && msgEditTitle}
-              </Button>
-              {editOnNewPage && (
+                {mode !== "compact" && msgEditTitle}
+              </ActionToolbarButton>
+              {editOnNewPage && mode === "full" && (
                 <Button
-                  title={msgEditOnNewPage}
                   key="leftButton"
+                  title={msgEditOnNewPage}
                   disabled={!selectedIds.length}
                   size={size}
                   onClick={() => {
@@ -249,7 +270,11 @@ export const FeatureGridActions = observer(
               )}
             </Space.Compact>
           ),
-          {
+        },
+        {
+          type: "button",
+          key: "delete",
+          button: {
             onClick: () => {
               confirmDelete({ onOk: handleDelete });
             },
@@ -259,7 +284,7 @@ export const FeatureGridActions = observer(
             disabled: !selectedIds.length,
             size,
           },
-        ]
+        }
       );
     }
 
@@ -278,37 +303,70 @@ export const FeatureGridActions = observer(
       );
     }
 
-    const rightActions: ActionToolbarAction<ActionProps>[] = [
-      <FilteredCount store={store} key="filtered-count" />,
-      <div key="search">
-        <Space.Compact>
-          <Input
-            value={queryParams?.ilike}
-            placeholder={msgSearchPlaceholder}
-            onChange={(e) =>
-              store.setQueryParams({
-                ...store.queryParams,
-                ilike: e.target.value,
-              })
-            }
-            allowClear
-            size={size}
+    const filteredCountAction = useMemo(
+      () =>
+        ({ mode }: ActionToolbarRenderProps) => (
+          <FilteredCount store={store} showLabel={mode === "overflow"} />
+        ),
+      [store]
+    );
+
+    const exportAction = useMemo(
+      () =>
+        ({ mode }: ActionToolbarRenderProps) => (
+          <ExportAction
+            store={store}
+            showLabel={mode !== "compact"}
+            showModal={showModal}
           />
-          {advancedButton}
-        </Space.Compact>
-      </div>,
+        ),
+      [showModal, store]
+    );
+
+    const rightActions: ActionToolbarAction<ActionProps>[] = [
+      {
+        type: "component",
+        key: "feature-count",
+        content: filteredCountAction,
+      },
+      {
+        type: "component",
+        key: "search",
+        priority: 3,
+        minWidth: 112,
+        content: (
+          <div style={{ minWidth: 0 }}>
+            <Space.Compact>
+              <Input
+                value={queryParams?.ilike}
+                placeholder={msgSearchPlaceholder}
+                onChange={(e) =>
+                  store.setQueryParams({
+                    ...store.queryParams,
+                    ilike: e.target.value,
+                  })
+                }
+                allowClear
+                size={size}
+              />
+              {advancedButton}
+            </Space.Compact>
+          </div>
+        ),
+      },
     ];
+
     if (isExportAllowed) {
-      rightActions.push((props) => (
-        <ExportAction queryParams={queryParams} {...props} />
-      ));
+      rightActions.push({
+        type: "component",
+        key: "export",
+        content: exportAction,
+      });
     }
+    rightActions.push(...extraActions, ...propRightActions);
 
     const actionProps: ActionProps = useMemo(
-      () => ({
-        selectedIds,
-        id,
-      }),
+      () => ({ selectedIds, id }),
       [selectedIds, id]
     );
 

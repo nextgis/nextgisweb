@@ -1,13 +1,15 @@
 import { observer } from "mobx-react-lite";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 
-import { Button } from "@nextgisweb/gui/antd";
+import { ActionToolbarButton } from "@nextgisweb/gui/action-toolbar";
 import { useRouteGet } from "@nextgisweb/pyramid/hook/useRouteGet";
 import { gettext, gettextf } from "@nextgisweb/pyramid/i18n";
 
 import type { FeatureGridStore } from "../feature-grid/FeatureGridStore";
 
 import TagIcon from "@nextgisweb/icon/material/tag";
+
+const msgFeatureCount = gettext("Feature count");
 
 const buildCountQuery = (
   queryParams: FeatureGridStore["queryParams"],
@@ -34,13 +36,17 @@ const buildCountQuery = (
   return Object.keys(query).length > 0 ? query : undefined;
 };
 
-interface FilteredCountExpandedProps {
+interface FilteredCountProps {
   store: FeatureGridStore;
+  showLabel?: boolean;
+}
+
+interface FilteredCountExpandedProps extends FilteredCountProps {
   handleToggle: () => void;
 }
 
 const FilteredCountExpanded = observer(
-  ({ store, handleToggle }: FilteredCountExpandedProps) => {
+  ({ store, handleToggle, showLabel }: FilteredCountExpandedProps) => {
     const { id, queryParams, size, version } = store;
 
     const countQuery = useMemo(() => {
@@ -69,50 +75,50 @@ const FilteredCountExpanded = observer(
             })
           : `${total_count}`;
     }
-    const tooltipText = displayText || gettext("Feature count");
+    const tooltipText = displayText || msgFeatureCount;
 
     return (
-      <Button
+      <ActionToolbarButton
         title={tooltipText}
-        type="default"
         size={size}
         icon={<TagIcon />}
         onClick={handleToggle}
       >
-        {displayText}
-      </Button>
+        {displayText ?? (showLabel && msgFeatureCount)}
+      </ActionToolbarButton>
     );
   }
 );
 
 FilteredCountExpanded.displayName = "FilteredCountExpanded";
 
-interface FilteredCountProps {
-  store: FeatureGridStore;
-}
-
-const FilteredCount = observer(({ store }: FilteredCountProps) => {
-  const { size } = store;
-  const [expanded, setExpanded] = useState(false);
+const FilteredCount = observer(({ store, showLabel }: FilteredCountProps) => {
+  const { size, showGridAggregation: expanded } = store;
 
   const handleToggle = () => {
-    store.setShowGridAggregation(!store.showGridAggregation);
-    setExpanded(!expanded);
+    store.setShowGridAggregation(!expanded);
   };
 
   if (!expanded) {
     return (
-      <Button
-        title={gettext("Feature count")}
-        type="default"
+      <ActionToolbarButton
+        title={msgFeatureCount}
         size={size}
         icon={<TagIcon />}
         onClick={handleToggle}
-      />
+      >
+        {showLabel && msgFeatureCount}
+      </ActionToolbarButton>
     );
   }
 
-  return <FilteredCountExpanded store={store} handleToggle={handleToggle} />;
+  return (
+    <FilteredCountExpanded
+      store={store}
+      handleToggle={handleToggle}
+      showLabel={showLabel}
+    />
+  );
 });
 
 FilteredCount.displayName = "FilteredCount";

@@ -1,16 +1,16 @@
-import classNames from "classnames";
-import { Fragment, isValidElement, useCallback, useMemo, useRef } from "react";
+import { Fragment, useCallback, useRef } from "react";
 import type { ComponentType, ReactElement, Ref } from "react";
 
-import { useToken } from "../antd";
-import { useFit } from "../hook/useFit";
+import { useToken } from "@nextgisweb/gui/antd";
+
 import { mergeStyles } from "../util";
 
+import { ActionToolbarOverflow } from "./ActionToolbarOverflow";
 import { useActionToolbar } from "./hook/useActionToolbar";
 import type {
   ActionToolbarAction,
+  ActionToolbarMode,
   ActionToolbarProps,
-  CreateButtonActionOptions,
 } from "./type";
 
 import "./ActionToolbar.less";
@@ -31,72 +31,45 @@ export function ActionToolbar<
 }: ActionToolbarProps<P> & { ref?: Ref<HTMLDivElement> }) {
   const toolbarRef = useRef<HTMLDivElement | null>(null);
 
-  const deps = useMemo(
-    () => [actions, rightActions, children],
-    [actions, rightActions, children]
-  );
-
-  const isFit = useFit({
-    ref: toolbarRef,
-    deps,
-  });
-
   const { createButtonAction } = useActionToolbar({
     size,
     props: actionProps,
-    isFit,
   });
 
   const getAction = useCallback(
-    (action: ActionToolbarAction<P>): ReactElement | null => {
-      if (isValidElement(action)) {
-        return action;
+    (
+      action: ActionToolbarAction<P>,
+      mode: ActionToolbarMode
+    ): ReactElement | null => {
+      if (action.type === "button") {
+        return (
+          <Fragment key={action.key}>
+            {createButtonAction(action.button, mode)}
+          </Fragment>
+        );
       }
 
-      if (typeof action === "function") {
-        const ActionComponent = action as ComponentType<
+      if (typeof action.content === "function") {
+        const ActionComponent = action.content as ComponentType<
           Record<string, unknown>
         >;
-        return <ActionComponent size={size} isFit={isFit} {...actionProps} />;
+        return (
+          <ActionComponent
+            key={action.key}
+            size={size}
+            {...actionProps}
+            mode={mode}
+          />
+        );
       }
 
-      if (action && typeof action === "object") {
-        return createButtonAction(action as CreateButtonActionOptions);
-      }
-
-      return null;
+      return <Fragment key={action.key}>{action.content}</Fragment>;
     },
-    [actionProps, createButtonAction, isFit, size]
+    [actionProps, createButtonAction, size]
   );
 
-  const [leftActions_, rightActions_] = useMemo(() => {
-    const leftActionsList: ReactElement[] = [];
-
-    const rightActionsList: ReactElement[] = [];
-
-    for (const rightAction of rightActions) {
-      const a = getAction(rightAction);
-      if (a) {
-        rightActionsList.push(a);
-      }
-    }
-
-    let addDirection = leftActionsList;
-    for (const action of actions) {
-      if (typeof action === "string") {
-        addDirection = rightActionsList;
-        continue;
-      }
-      const actionElement = getAction(action);
-      if (actionElement) {
-        addDirection.push(actionElement);
-      }
-    }
-
-    return [leftActionsList, rightActionsList];
-  }, [actions, getAction, rightActions]);
-
   const { token } = useToken();
+  const gap = style?.columnGap ?? style?.gap ?? token.marginXS;
   const border = `1px solid ${token.colorSplit}`;
 
   return (
@@ -109,23 +82,23 @@ export function ActionToolbar<
           ref.current = node;
         }
       }}
-      className={classNames("ngw-gui-action-toolbar", "action-toolbar")}
+      className="ngw-gui-action-toolbar action-toolbar"
       style={mergeStyles(
+        { gap },
         pad && { padding: token.paddingSM },
         borderBlockStart && { borderBlockStart: border },
         borderBlockEnd && { borderBlockEnd: border },
         style
       )}
     >
-      {leftActions_.map((action, index) => (
-        <Fragment key={index}>{action}</Fragment>
-      ))}
-
-      <div className="spacer" />
-
-      {rightActions_.map((action, index) => (
-        <Fragment key={index}>{action}</Fragment>
-      ))}
+      <ActionToolbarOverflow
+        toolbarRef={toolbarRef}
+        gap={gap}
+        left={actions}
+        right={rightActions}
+        size={size}
+        renderAction={getAction}
+      />
 
       {children}
     </div>

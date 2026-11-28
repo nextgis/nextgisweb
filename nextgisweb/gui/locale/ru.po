@@ -1,3 +1,7 @@
+#: nodepkg/action-toolbar/ActionToolbarOverflow.tsx:190
+msgid "More actions"
+msgstr ""
+
 #: nodepkg/arm/validate.ts:5
 msgid "Value required"
 msgstr "Обязательное значение"

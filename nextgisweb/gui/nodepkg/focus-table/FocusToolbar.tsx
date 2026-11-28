@@ -2,7 +2,7 @@ import { partition } from "lodash-es";
 import type { RefObject } from "react";
 
 import { ActionToolbar } from "../action-toolbar";
-import type { ButtonProps } from "../antd";
+import type { ActionToolbarButtonItem } from "../action-toolbar";
 
 import type { ComplexTreeEnvironment } from "./ComplexTree";
 import type { FocusTableAction, FocusTableItem } from "./type";
@@ -13,10 +13,19 @@ function atActions<I extends FocusTableItem | null>(
   environmentRef: RefObject<ComplexTreeEnvironment<NonNullable<I>>>
 ) {
   return items.map(
-    ({ callback, ...props }): ButtonProps => ({
-      type: "text",
-      onClick: () => callback(selected, environmentRef.current!),
-      ...props,
+    ({
+      key,
+      callback,
+      placement: _placement,
+      ...props
+    }): ActionToolbarButtonItem => ({
+      type: "button",
+      key,
+      button: {
+        type: "text",
+        onClick: () => callback(selected, environmentRef.current!),
+        ...props,
+      },
     })
   );
 }

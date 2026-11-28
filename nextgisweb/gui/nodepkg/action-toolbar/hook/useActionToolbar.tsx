@@ -1,26 +1,33 @@
 import { useCallback } from "react";
 
-import { Button, Tooltip } from "@nextgisweb/gui/antd";
+import { Tooltip } from "@nextgisweb/gui/antd";
 import type { ButtonProps } from "@nextgisweb/gui/antd";
 import { SvgIcon } from "@nextgisweb/gui/svg-icon";
 
-import type { CreateButtonActionOptions, UseActionToolbarProps } from "../type";
+import { ActionToolbarButton } from "../ActionToolbarButton";
+import type {
+  ActionToolbarMode,
+  CreateButtonActionOptions,
+  CreateButtonActionProps,
+  UseActionToolbarProps,
+} from "../type";
 
-export function useActionToolbar({
-  size,
-  isFit,
-  props,
-}: UseActionToolbarProps) {
+export function useActionToolbar<
+  P extends CreateButtonActionProps = CreateButtonActionProps,
+>({ size, props }: UseActionToolbarProps<P>) {
   const createButtonAction = useCallback(
-    ({
-      key,
-      icon,
-      title,
-      disabled,
-      action,
-      tooltip,
-      ...rest
-    }: CreateButtonActionOptions) => {
+    (
+      {
+        icon,
+        title,
+        disabled,
+        action,
+        tooltip,
+        iconOnly,
+        ...rest
+      }: CreateButtonActionOptions<P>,
+      mode: ActionToolbarMode
+    ) => {
       const btnAction: ButtonProps = { size, ...rest };
       if (action) {
         const onClick = () => {
@@ -42,18 +49,16 @@ export function useActionToolbar({
 
       btnAction.icon = iconElement;
 
-      if (!isFit && icon) {
+      if (mode !== "overflow" && (mode === "compact" || iconOnly) && icon) {
         return (
           <Tooltip title={title}>
-            <Button key={key} {...btnAction} />
+            <ActionToolbarButton {...btnAction} />
           </Tooltip>
         );
       }
 
       const button = (
-        <Button key={key} {...btnAction}>
-          {title}
-        </Button>
+        <ActionToolbarButton {...btnAction}>{title}</ActionToolbarButton>
       );
 
       if (tooltip) {
@@ -61,7 +66,7 @@ export function useActionToolbar({
       }
       return button;
     },
-    [props, size, isFit]
+    [props, size]
   );
 
   return { createButtonAction };

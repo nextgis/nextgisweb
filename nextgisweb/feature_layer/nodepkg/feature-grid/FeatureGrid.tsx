@@ -2,7 +2,7 @@ import { isEqual } from "lodash-es";
 import { observer } from "mobx-react-lite";
 import { useEffect, useRef, useState } from "react";
 
-import { Button, Empty } from "@nextgisweb/gui/antd";
+import { Empty } from "@nextgisweb/gui/antd";
 import { LoadingWrapper } from "@nextgisweb/gui/component";
 import { useAbortController } from "@nextgisweb/pyramid/hook";
 import { useRouteGet } from "@nextgisweb/pyramid/hook/useRouteGet";
@@ -97,24 +97,36 @@ export const FeatureGrid = observer(
 
     return (
       <div className="ngw-feature-layer-feature-grid">
-        <FeatureGridActions store={store} editorProps={editorProps}>
-          <Button
-            title={msgRefreshTitle}
-            type="text"
-            icon={<RefreshIcon />}
-            onClick={bumpVersion}
-            size={size}
-          />
-          <Button
-            title={msgSettingsTitle}
-            type="text"
-            icon={<TuneIcon />}
-            onClick={() => {
-              store.setSettingsOpen(!store.settingsOpen);
-            }}
-            size={size}
-          />
-        </FeatureGridActions>
+        <FeatureGridActions
+          store={store}
+          editorProps={editorProps}
+          rightActions={[
+            {
+              type: "button",
+              key: "refresh",
+              button: {
+                title: msgRefreshTitle,
+                type: "text",
+                icon: <RefreshIcon />,
+                iconOnly: true,
+                onClick: bumpVersion,
+                size,
+              },
+            },
+            {
+              type: "button",
+              key: "settings",
+              button: {
+                title: msgSettingsTitle,
+                type: "text",
+                icon: <TuneIcon />,
+                iconOnly: true,
+                onClick: () => store.setSettingsOpen(!store.settingsOpen),
+                size,
+              },
+            },
+          ]}
+        />
 
         <FeatureTable
           resourceId={id}

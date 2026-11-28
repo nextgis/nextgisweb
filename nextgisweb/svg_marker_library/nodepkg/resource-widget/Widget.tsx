@@ -4,6 +4,7 @@ import { useMemo } from "react";
 
 import { FileUploaderButton } from "@nextgisweb/file-upload/file-uploader";
 import { ActionToolbar } from "@nextgisweb/gui/action-toolbar";
+import type { ActionToolbarAction } from "@nextgisweb/gui/action-toolbar";
 import { Button, Space, message } from "@nextgisweb/gui/antd";
 import { EdiTable } from "@nextgisweb/gui/edi-table";
 import type { EdiTableColumn } from "@nextgisweb/gui/edi-table/type";
@@ -33,27 +34,37 @@ const columns: EdiTableColumn<File>[] = [
 
 export const Widget: EditorWidget<Store> = observer(({ store }) => {
   const [messageApi, contextHolder] = message.useMessage();
-  const actions = useMemo(
+  const actions = useMemo<ActionToolbarAction[]>(
     () => [
-      <FileUploaderButton
-        key="file"
-        multiple={true}
-        accept=".svg"
-        onChange={(value) => {
-          if (!value) return;
-          showError(store.appendFiles(value), messageApi);
-        }}
-        uploadText={gettext("Add SVG files")}
-      />,
-      <FileUploaderButton
-        key="archive"
-        accept=".zip"
-        onChange={(value) => {
-          if (!value) return;
-          showError(store.fromArchive(value), messageApi);
-        }}
-        uploadText={gettext("Import from ZIP archive")}
-      />,
+      {
+        type: "component",
+        key: "file",
+        content: (
+          <FileUploaderButton
+            multiple={true}
+            accept=".svg"
+            onChange={(value) => {
+              if (!value) return;
+              showError(store.appendFiles(value), messageApi);
+            }}
+            uploadText={gettext("Add SVG files")}
+          />
+        ),
+      },
+      {
+        type: "component",
+        key: "archive",
+        content: (
+          <FileUploaderButton
+            accept=".zip"
+            onChange={(value) => {
+              if (!value) return;
+              showError(store.fromArchive(value), messageApi);
+            }}
+            uploadText={gettext("Import from ZIP archive")}
+          />
+        ),
+      },
     ],
     [messageApi, store]
   );

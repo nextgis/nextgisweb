@@ -129,17 +129,27 @@ export const FeatureFilterEditor = observer(
 
     const toolbarProps: Partial<ActionToolbarProps> = useMemo(() => {
       const actions: ActionToolbarAction[] = [
-        <SaveButton disabled={!store.isValid} key="save" onClick={handleApply}>
-          {msgApply}
-        </SaveButton>,
-        <Button key="clear" onClick={handleClear}>
-          {msgClear}
-        </Button>,
+        {
+          type: "component",
+          key: "save",
+          content: (
+            <SaveButton disabled={!store.isValid} onClick={handleApply}>
+              {msgApply}
+            </SaveButton>
+          ),
+        },
+        {
+          type: "component",
+          key: "clear",
+          content: <Button onClick={handleClear}>{msgClear}</Button>,
+        },
       ];
       const rightActions: ActionToolbarAction[] = [
-        <Button key="cancel" onClick={handleCancel}>
-          {msgCancel}
-        </Button>,
+        {
+          type: "component",
+          key: "cancel",
+          content: <Button onClick={handleCancel}>{msgCancel}</Button>,
+        },
       ];
 
       return {

@@ -110,8 +110,12 @@ export function CompositeWidgetModal({
           onDirty={setDirty}
           rightActions={[
             {
-              action: handleClose,
-              title: gettext("Cancel"),
+              type: "button",
+              key: "cancel",
+              button: {
+                action: handleClose,
+                title: gettext("Cancel"),
+              },
             },
           ]}
         />
