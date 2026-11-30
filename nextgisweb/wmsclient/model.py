@@ -1,5 +1,6 @@
 import math
 import re
+from collections.abc import Callable
 from datetime import datetime
 from io import BytesIO
 from typing import TYPE_CHECKING, Annotated, Literal, Self
@@ -43,7 +44,7 @@ from nextgisweb.resource import (
     SResource,
 )
 from nextgisweb.spatial_ref_sys import SRS
-from nextgisweb.wmsclient.wmts import WMTSCapabilities
+from nextgisweb.wmsclient.wmts import WMTSCapabilities, WMTSLayer
 
 from . import wmts
 from .util import (
@@ -142,9 +143,36 @@ class WMSConnection(Resource):
             and self.capcache_tstamp is not None
         )
 
-    def request_wms(self, request: str, query=None) -> requests.Response:
+    def request_wms_url(self, url: str) -> requests.Response:
         from .component import WMSClientComponent
 
+        comp = WMSClientComponent.current()
+
+        if self.username and self.password:
+            auth = (self.username, self.password)
+        else:
+            auth = None
+
+        headers = {**comp.headers}
+        if self.referer:
+            headers["Referer"] = self.referer
+
+        try:
+            return requests.get(
+                url,
+                auth=auth,
+                headers=headers,
+                timeout=comp.options["timeout"].total_seconds(),
+                verify=not self.insecure,
+            )
+        except RequestException as exc:
+            logger.warning("External service request failed: %s: %s", type(exc).__name__, exc)
+            raise ExternalServiceError(
+                gettext("Unable to get a response from the remote server."),
+                detail=f"{type(exc).__name__}.",
+            ) from exc
+
+    def request_wms(self, request: str, query=None) -> requests.Response:
         capcache = self.capcache_dict
         url = (capcache.get("urls", {}).get(request) if capcache else None) or self.url
         up = urlparse(url, allow_fragments=False)
@@ -162,30 +190,7 @@ class WMSConnection(Resource):
         query_encoded = urlencode(query_main, quote_via=quote)
 
         url = urlunparse((up.scheme, up.netloc, up.path, None, query_encoded, None))
-
-        if self.username and self.password:
-            auth = (self.username, self.password)
-        else:
-            auth = None
-
-        headers = {**WMSClientComponent.current().headers}
-        if self.referer:
-            headers["Referer"] = self.referer
-
-        try:
-            return requests.get(
-                url,
-                auth=auth,
-                headers=headers,
-                timeout=WMSClientComponent.current().options["timeout"].total_seconds(),
-                verify=not self.insecure,
-            )
-        except RequestException as exc:
-            logger.warning("External service request failed: %s: %s", type(exc).__name__, exc)
-            raise ExternalServiceError(
-                gettext("Unable to get a response from the remote server."),
-                detail=f"{type(exc).__name__}.",
-            ) from exc
+        return self.request_wms_url(url)
 
     def capcache_query(self):
         response = self.request_wms("GetCapabilities")
@@ -413,7 +418,8 @@ class WMSLayer(SpatialLayerMixin, Resource):
         self, extent: tuple[float, float, float, float], size: tuple[int, int]
     ) -> Image.Image | None:
         caps = wmts.WMTSCapabilities.from_dict(self.connection.capcache_dict)
-        layer = caps.layers[self.wmslayers]
+        layer_identifier = self.wmslayers
+        layer = caps.layers[layer_identifier]
         tmx_set = caps.tmx_sets[layer.tmx_set_identifier]
         assert self.remote_srs.auth_name == "EPSG" and tmx_set.srid == self.remote_srs.auth_srid
 
@@ -427,13 +433,7 @@ class WMSLayer(SpatialLayerMixin, Resource):
         if tmx is None:
             return
 
-        query = {
-            "layer": self.wmslayers,
-            "style": layer.style_default,
-            "format": self.imgformat,
-            "tilematrixset": layer.tmx_set_identifier,
-            "tilematrix": tmx.identifier,
-        }
+        request_fn = self._request_fn(layer, layer_identifier, tmx.identifier)
 
         tmx_res = tmx.scale_denom * mpi
 
@@ -452,8 +452,7 @@ class WMSLayer(SpatialLayerMixin, Resource):
         for col in range(min_col, max_col + 1):
             for row in range(min_row, max_row + 1):
                 if 0 <= col < tmx.matrix_width and 0 <= row < tmx.matrix_height:
-                    q = dict(tilerow=row, tilecol=col, **query)
-                    response = self.connection.request_wms("GetTile", q)
+                    response = request_fn(row, col)
                     sub_img = _handle_image_response(response)
                     if sub_img is not None:
                         if img is None:
@@ -476,6 +475,38 @@ class WMSLayer(SpatialLayerMixin, Resource):
         img = img.crop((crop_left, crop_top, crop_right, crop_bottom))
         img = img.resize(size)
         return img
+
+    def _request_fn(
+        self, layer: WMTSLayer, layer_identifier: str, tmx: str
+    ) -> Callable[[int, int], requests.Response]:
+        if self.imgformat in layer.url_template:
+            url_template = layer.url_template[self.imgformat]
+
+            def request_fn(tilerow, tilecol):
+                url = url_template.format(
+                    TileMatrixSet=layer.tmx_set_identifier,
+                    TileMatrix=tmx,
+                    TileRow=tilerow,
+                    TileCol=tilecol,
+                    Layer=layer_identifier,
+                    Style=layer.style_default,
+                )
+                return self.connection.request_wms_url(url)
+
+        else:
+            query = {
+                "layer": self.wmslayers,
+                "style": layer.style_default,
+                "format": self.imgformat,
+                "tilematrixset": layer.tmx_set_identifier,
+                "tilematrix": tmx,
+            }
+
+            def request_fn(tilerow, tilecol):
+                q = dict(tilerow=tilerow, tilecol=tilecol, **query)
+                return self.connection.request_wms("GetTile", q)
+
+        return request_fn
 
     def render_image(self, extent, size):
         if self.remote_srs.id == self.srs.id:

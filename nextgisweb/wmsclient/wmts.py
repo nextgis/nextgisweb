@@ -1,7 +1,8 @@
+from collections.abc import Iterator
 from typing import Self
 
 from lxml.etree import Element
-from msgspec import Struct, convert, to_builtins
+from msgspec import Struct, convert, field, to_builtins
 
 from nextgisweb.lib.geometry import Geometry, Transformer
 from nextgisweb.lib.ows import parse_srs
@@ -22,6 +23,7 @@ class WMTSLayer(Struct):
     bbox: tuple[float, float, float, float]
     style_default: str
     tmx_set_identifier: str
+    url_template: dict[str, str] = field(default_factory=dict)
 
 
 class TileMatrix(Struct):
@@ -139,7 +141,7 @@ def read_capabilities(root: Element) -> WMTSCapabilities:
             styles[style_identifier] = WMTSStyle(title=style_title)
         assert style_default is not None
 
-        layers[identifier] = WMTSLayer(
+        layer = layers[identifier] = WMTSLayer(
             title=title,
             img_formats=img_formats,
             style_default=style_default,
@@ -148,10 +150,23 @@ def read_capabilities(root: Element) -> WMTSCapabilities:
             tmx_set_identifier=tmx_set_identifier,
         )
 
+        for fmt, template in resource_url_lookup(el_layer):
+            layer.url_template[fmt] = template
+
     return WMTSCapabilities(
         layers=layers,
         tmx_sets=tmx_sets,
     )
+
+
+def resource_url_lookup(el_layer: Element) -> Iterator[tuple[str, str]]:
+    for el_rurl in find_tags(el_layer, "ResourceURL"):
+        if el_rurl.attrib["resourceType"] == "tile":
+            fmt = el_rurl.attrib["format"]
+            template = el_rurl.attrib["template"]
+            for p in ("TileMatrix", "TileCol", "TileRow"):
+                assert f"{{{p}}}" in template
+            yield fmt, template
 
 
 def _text(el: Element) -> str:

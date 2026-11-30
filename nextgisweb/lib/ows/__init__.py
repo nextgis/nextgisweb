@@ -73,7 +73,7 @@ srs_formats = {
         axis_xy=True,
     ),
     "ogc_urn": SRSFormatDefinition(
-        pattern=re.compile(r"urn:ogc:def:crs:EPSG::(\d+)"),
+        pattern=re.compile(r"urn:ogc:def:crs:EPSG::?(\d+)"),
         axis_xy=False,
     ),
     "ogc_url": SRSFormatDefinition(
