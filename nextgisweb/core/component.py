@@ -5,6 +5,7 @@ import uuid
 from abc import ABC, abstractmethod
 from datetime import datetime, timedelta
 from pathlib import Path
+from typing import Any, Final
 
 import requests
 import sqlalchemy as sa
@@ -13,6 +14,7 @@ from requests.exceptions import JSONDecodeError, RequestException
 from sqlalchemy import create_engine
 from sqlalchemy.exc import NoResultFound
 from sqlalchemy.orm import configure_mappers
+from typing_extensions import Sentinel, sentinel
 
 from nextgisweb.env import Component, DBSession, gettext, inject
 from nextgisweb.env.package import enable_qualifications, pkginfo
@@ -25,6 +27,10 @@ from nextgisweb.i18n import Localizer, Translations
 from .backup import BackupMetadata
 from .model import Setting
 from .storage import StorageComponentMixin
+
+SETTINGS_CACHE_MISS: Final[Sentinel] = sentinel("SETTINGS_CACHE_MISS")
+SETTING_NOT_FOUND: Final[Sentinel] = sentinel("SETTING_NOT_FOUND")
+SETTINGS_CACHE_KEY: Final = "settings_cache"
 
 
 class SystemFullNameDefault(ABC):
@@ -147,28 +153,44 @@ class CoreComponent(StorageComponentMixin, Component):
             sa.exists().where(sa.and_(Setting.component == component, Setting.name == name))
         ).scalar()
 
-    def settings_get(self, component, name, default=UNSET):
+    def settings_get(self, component: str, name: str, default: Any = UNSET) -> Any:
+        cache: dict[tuple[str, str], Any] = DBSession().info.setdefault(SETTINGS_CACHE_KEY, {})
+        key = (component, name)
+        entry = cache.get(key, SETTINGS_CACHE_MISS)
+        if entry is not SETTINGS_CACHE_MISS:
+            if entry is SETTING_NOT_FOUND:
+                if default is UNSET:
+                    raise KeyError("Setting %s.%s not found!" % (component, name))
+                return default
+            return entry
+
         try:
-            obj = Setting.filter_by(component=component, name=name).one()
-            return obj.value
+            value = Setting.filter_by(component=component, name=name).one().value
         except NoResultFound:
+            cache[key] = SETTING_NOT_FOUND
             if default is UNSET:
                 raise KeyError("Setting %s.%s not found!" % (component, name))
-            else:
-                return default
+            return default
 
-    def settings_set(self, component, name, value):
+        cache[key] = value
+        return value
+
+    def settings_set(self, component: str, name: str, value: Any) -> None:
         try:
             obj = Setting.filter_by(component=component, name=name).one()
         except NoResultFound:
             obj = Setting(component=component, name=name).persist()
         obj.value = value
 
-    def settings_delete(self, component, name):
+        DBSession().info.pop(SETTINGS_CACHE_KEY, None)
+
+    def settings_delete(self, component: str, name: str) -> None:
         try:
             DBSession.delete(Setting.filter_by(component=component, name=name).one())
         except NoResultFound:
             pass
+
+        DBSession().info.pop(SETTINGS_CACHE_KEY, None)
 
     def init_settings(self, component, name, value):
         try:
