@@ -1,3 +1,4 @@
+from collections import defaultdict
 from pathlib import Path
 from shutil import which
 from subprocess import check_call
@@ -7,6 +8,7 @@ from typing import TYPE_CHECKING, Annotated, Any, ForwardRef, Literal, TypeAlias
 import shapely.wkb
 from msgspec import UNSET, Meta, Struct, UnsetType, ValidationError, field
 from msgspec.structs import replace
+from sqlalchemy import orm
 
 from nextgisweb.env import DBSession, gettextf
 from nextgisweb.lib.apitype.util import EmptyObject
@@ -23,11 +25,12 @@ from nextgisweb.pyramid.tomb import Configurator, HTTPNotFound, Request, Respons
 from nextgisweb.render import IRenderableScaleRange
 from nextgisweb.render.legend import ILegendSymbols
 from nextgisweb.render.util import scale_range_intersection
-from nextgisweb.resource import DataScope, ResourceFactory, ResourceRef, ResourceScope
+from nextgisweb.resource import DataScope, Resource, ResourceFactory, ResourceRef, ResourceScope
+from nextgisweb.resource.model import resource_registry
 
 from .adapter import ImageAdapter, WebMapAdapter
 from .component import WebMapComponent
-from .model import ExtentWSEN, LegendSymbolsEnum, WebMap, WebMapAnnotation, WebMapScope
+from .model import ExtentWSEN, LegendSymbolsEnum, WebMap, WebMapAnnotation, WebMapItem, WebMapScope
 from .option import WebMapOption
 from .plugin import WebmapGroupPlugin, WebmapLayerPlugin, WebmapPlugin
 
@@ -593,11 +596,78 @@ def _extent_wsen_from_attrs(obj, prefix) -> ExtentWSEN | None:
     return ExtentWSEN(*parts) if None not in parts else None
 
 
+def preload_display_config(obj: WebMap):
+    """Batch-load webmap items, layer styles, parents and ACLs.
+
+    Styles are loaded through their items, so they stay referenced during the
+    traversal. Styles and their parents are loaded with their own resource
+    class, one query per type, and ACLs of all resources in a single query.
+    """
+    (
+        DBSession.query(WebMap)
+        .options(
+            orm.selectinload(WebMap.root_item).selectinload(
+                WebMapItem.children, recursion_depth=-1
+            ),
+            orm.selectinload(WebMap.parent, recursion_depth=-1),
+        )
+        .filter(WebMap.id == obj.id)
+        .one()
+    )
+
+    layer_items = []
+
+    def collect(item):
+        if item.item_type == "layer":
+            layer_items.append(item)
+        else:
+            for child in item.children:
+                collect(child)
+
+    collect(obj.root_item)
+
+    if layer_items:
+        (
+            DBSession.query(WebMapItem)
+            .options(
+                orm.selectinload(WebMapItem.style).selectinload(
+                    Resource.parent, recursion_depth=-1
+                )
+            )
+            .filter(WebMapItem.id.in_([item.id for item in layer_items]))
+            .all()
+        )
+
+    styles = [item.style for item in layer_items if item.style is not None]
+
+    nodes = {}
+    for start in [obj, *styles]:
+        node = start
+        while node is not None and node.id not in nodes:
+            nodes[node.id] = node
+            node = node.parent
+
+    ids_by_cls = defaultdict(list)
+    for node_id, node in nodes.items():
+        if node_id != obj.id:
+            ids_by_cls[node.cls].append(node_id)
+
+    for cls, ids in ids_by_cls.items():
+        polymorphic = orm.with_polymorphic(Resource, [resource_registry[cls]])
+        DBSession.query(polymorphic).filter(polymorphic.id.in_(ids)).all()
+
+    DBSession.query(Resource).options(orm.joinedload(Resource.acl)).filter(
+        Resource.id.in_(list(nodes))
+    ).all()
+
+
 def display_config(obj, request: Request) -> DisplayConfig:
     """Generate webmap display widget configuration
 
     :returns: Webmap widget display configuration"""
     request.resource_permission(ResourceScope.read)
+
+    preload_display_config(obj)
 
     # Map level plugins
     plugin = dict()
