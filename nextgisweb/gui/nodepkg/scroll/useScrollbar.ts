@@ -1,5 +1,5 @@
 import { isEqual } from "lodash-es";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { RefObject } from "react";
 
 import type { ScrollBarProps } from "./ScrollBar";
@@ -17,7 +17,11 @@ const emptyMetrics = {
 export function useScrollbar(
   viewportRef: RefObject<HTMLElement | null>,
   contentRef?: RefObject<HTMLElement | null>
-): { vertical: ScrollBarProps; horizontal: ScrollBarProps } {
+): {
+  vertical: ScrollBarProps;
+  horizontal: ScrollBarProps;
+  refresh: () => void;
+} {
   const [viewport, setViewport] = useState<HTMLElement | null>(null);
   const [content, setContent] = useState<HTMLElement | null>(null);
   const [metrics, setMetrics] = useState(emptyMetrics);
@@ -31,43 +35,46 @@ export function useScrollbar(
     }
   }, [viewportRef, contentRef, viewport, content]);
 
+  const refresh = useCallback(() => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+
+    const { clientHeight, clientWidth, scrollHeight, scrollWidth } = viewport;
+    const rtl = getComputedStyle(viewport).direction === "rtl";
+    const scrollLeft = rtl ? -viewport.scrollLeft : viewport.scrollLeft;
+    const maxScrollLeft = scrollWidth - clientWidth;
+
+    const next = {
+      clientHeight,
+      clientWidth,
+      scrollHeight,
+      scrollWidth,
+      scrollTop: Math.max(
+        0,
+        Math.min(viewport.scrollTop, scrollHeight - clientHeight)
+      ),
+      scrollLeft: Math.max(0, Math.min(scrollLeft, maxScrollLeft)),
+      rtl,
+    };
+
+    setMetrics((previous) => (isEqual(previous, next) ? previous : next));
+  }, [viewportRef]);
+
   useEffect(() => {
     if (!viewport) return;
 
-    const measure = () => {
-      const { clientHeight, clientWidth, scrollHeight, scrollWidth } = viewport;
-      const rtl = getComputedStyle(viewport).direction === "rtl";
-      const scrollLeft = rtl ? -viewport.scrollLeft : viewport.scrollLeft;
-      const maxScrollLeft = scrollWidth - clientWidth;
-
-      const next = {
-        clientHeight,
-        clientWidth,
-        scrollHeight,
-        scrollWidth,
-        scrollTop: Math.max(
-          0,
-          Math.min(viewport.scrollTop, scrollHeight - clientHeight)
-        ),
-        scrollLeft: Math.max(0, Math.min(scrollLeft, maxScrollLeft)),
-        rtl,
-      };
-
-      setMetrics((previous) => (isEqual(previous, next) ? previous : next));
-    };
-
-    const observer = new ResizeObserver(measure);
+    const observer = new ResizeObserver(refresh);
     observer.observe(viewport);
     if (content) observer.observe(content);
 
-    viewport.addEventListener("scroll", measure, { passive: true });
-    measure();
+    viewport.addEventListener("scroll", refresh, { passive: true });
+    refresh();
 
     return () => {
       observer.disconnect();
-      viewport.removeEventListener("scroll", measure);
+      viewport.removeEventListener("scroll", refresh);
     };
-  }, [viewport, content]);
+  }, [viewport, content, refresh]);
 
   return {
     vertical: {
@@ -89,5 +96,6 @@ export function useScrollbar(
         if (viewport) viewport.scrollLeft = metrics.rtl ? -offset : offset;
       },
     },
+    refresh,
   };
 }
