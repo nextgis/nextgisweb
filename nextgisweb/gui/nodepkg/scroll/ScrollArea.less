@@ -1,0 +1,31 @@
+.ngw-gui-scroll-area {
+  display: flex;
+  position: relative;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+
+  > .ngw-gui-scroll-area-viewport {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+
+    > .ngw-gui-scroll-area-content {
+      display: flow-root;
+      min-width: min-content;
+    }
+  }
+
+  &[data-orientation="vertical"] > .ngw-gui-scroll-area-viewport {
+    overflow-x: hidden;
+
+    > .ngw-gui-scroll-area-content {
+      min-width: 0;
+    }
+  }
+
+  &[data-orientation="horizontal"] > .ngw-gui-scroll-area-viewport {
+    overflow-y: hidden;
+  }
+}
