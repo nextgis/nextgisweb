@@ -7,7 +7,7 @@
         current.parentNode.insertBefore(element, current.nextSibling);
 
         ngwEntry(${json_js(entrypoint)}).then(({ default: runner }) => {
-            runner(${(selected) | json_js}, element);
+            runner(${json_js(selected)}, element);
         });
     })();
 </script>

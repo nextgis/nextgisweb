@@ -23,7 +23,7 @@ from nextgisweb.env.package import pkginfo
 from nextgisweb.lib.apitype import JSONType
 from nextgisweb.lib.datetime import utcnow_naive
 from nextgisweb.lib.i18n import trstr_factory
-from nextgisweb.lib.json import dumps
+from nextgisweb.lib.json import dumpb
 from nextgisweb.lib.logging import logger
 from nextgisweb.lib.safehtml import URL_PATTERN
 
@@ -849,13 +849,23 @@ def _setup_static(comp: PyramidComponent, config: Configurator):
             config.add_static_path(f"asset/{cid}", asset_path)
 
 
-def json_js(value, pretty=False):
-    """Mako template function for easy JSON generation
+def json_js(value: object, pretty: bool = False) -> Markup:
+    """Generate JSON suitable for embedding in HTML.
 
     It can be used as a function ``${json_js(value)}`` or as a filter but in
     conjunction with n-filter ``${value | n, json_js}``."""
 
-    return Markup(dumps(value, pretty=pretty))
+    result = (
+        dumpb(value, pretty=pretty)
+        .replace(b"<", b"\\u003c")
+        .replace(b">", b"\\u003e")
+        .replace(b"&", b"\\u0026")
+        .replace(b"'", b"\\u0027")
+        .replace(b"\xe2\x80\xa8", b"\\u2028")
+        .replace(b"\xe2\x80\xa9", b"\\u2029")
+    )
+
+    return Markup(result.decode("utf-8"))
 
 
 def _m_gettext(_template_filename):
