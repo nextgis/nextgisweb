@@ -17,8 +17,14 @@ import type {
 import { scrollbarWidth } from "@nextgisweb/feature-layer/feature-grid/util/scrollbarWidth";
 import { useThemeVariables } from "@nextgisweb/gui/hook";
 import { assert } from "@nextgisweb/jsrealm/error";
+import LayersTree from "@nextgisweb/webmap/layers-tree";
+import { TreeStore } from "@nextgisweb/webmap/store/tree-store/TreeStore";
+import type {
+  LayerItemConfig,
+  RootItemConfig,
+} from "@nextgisweb/webmap/type/api";
 
-import { ScrollBar, useScrollbar } from "./index";
+import { ScrollArea, ScrollBar, useScrollbar } from "./index";
 
 import "@nextgisweb/feature-layer/feature-grid/FeatureTable.less";
 import "./HideScrollbar.less";
@@ -57,6 +63,58 @@ const virtualItems = data.map((_, index) => ({
   size: rowMinHeight,
   lane: 0,
 }));
+
+const layersTreeRoot: RootItemConfig = {
+  type: "root",
+  id: 0,
+  key: 0,
+  label: "",
+  title: "",
+  children: [
+    ["Транспорт", "Остановки"],
+    ["Гидрография", "Водоёмы"],
+    ["Застройка", "Здания"],
+  ].map(([title, layerTitle], groupIndex) => {
+    const groupId = groupIndex + 1;
+
+    return {
+      type: "group",
+      id: groupId,
+      key: groupId,
+      label: title,
+      title,
+      expanded: true,
+      exclusive: false,
+      visibility: true,
+      plugin: {},
+      children: Array.from({ length: 8 }, (_, layerIndex): LayerItemConfig => {
+        const id = groupId * 100 + layerIndex;
+        const title = `${layerTitle} - район ${layerIndex + 1}`;
+
+        return {
+          type: "layer",
+          id,
+          key: id,
+          label: title,
+          title,
+          layerId: id,
+          styleId: id,
+          visibility: true,
+          filterable: false,
+          identifiable: false,
+          identification: null,
+          opacity: null,
+          minScaleDenom: null,
+          maxScaleDenom: null,
+          drawOrderPosition: null,
+          legendInfo: { visible: "collapse", has_legend: false },
+          adapter: "@nextgisweb/webmap/tile-adapter",
+          plugin: {},
+        };
+      }),
+    };
+  }),
+};
 
 function FeatureTableExample({ mode }: { mode: "before" | "after" }) {
   const customScrollbars = mode === "after";
@@ -199,6 +257,33 @@ function FeatureTableExample({ mode }: { mode: "before" | "after" }) {
   );
 }
 
+function LayersTreeExample({ mode }: { mode: "before" | "after" }) {
+  const [store] = useState(() => new TreeStore(layersTreeRoot));
+  const style = {
+    height: 280,
+    maxWidth: 360,
+    border: "1px solid var(--divider-color)",
+  };
+  const tree = (
+    <LayersTree
+      store={store}
+      draggable={false}
+      showLegend={false}
+      showDropdown={false}
+    />
+  );
+
+  if (mode === "after") {
+    return (
+      <ScrollArea orientation="vertical" style={style}>
+        {tree}
+      </ScrollArea>
+    );
+  }
+
+  return <div style={{ ...style, overflowY: "auto" }}>{tree}</div>;
+}
+
 export default function ScrollTestEntry() {
   return (
     <>
@@ -211,6 +296,17 @@ export default function ScrollTestEntry() {
         <h2>Стало</h2>
         <FeatureTableExample mode="after" />
       </div>
+      <section style={{ marginTop: "32px" }}>
+        <h1>Внедрение через ScrollArea</h1>
+        <div>
+          <h2>Было</h2>
+          <LayersTreeExample mode="before" />
+        </div>
+        <div style={{ marginTop: "32px" }}>
+          <h2>Стало</h2>
+          <LayersTreeExample mode="after" />
+        </div>
+      </section>
     </>
   );
 }
