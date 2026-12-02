@@ -1,5 +1,8 @@
 import { observer } from "mobx-react-lite";
 import { useCallback } from "react";
+import type { ComponentProps } from "react";
+
+import { ScrollArea } from "@nextgisweb/gui/scroll";
 
 import { LayersTree } from "../../layers-tree/LayersTree";
 import { PanelContainer } from "../component";
@@ -9,6 +12,14 @@ import { BasemapSelector } from "./BasemapSelector";
 import { LayersDropdown } from "./LayersDropdown";
 
 import "./LayersPanel.less";
+
+function LayersPanelContent({ className, children }: ComponentProps<"div">) {
+  return (
+    <ScrollArea className={className} orientation="vertical">
+      {children}
+    </ScrollArea>
+  );
+}
 
 const LayersPanel = observer<PanelPluginWidgetProps>(
   ({ store, display, ...props }) => {
@@ -30,7 +41,7 @@ const LayersPanel = observer<PanelPluginWidgetProps>(
         close={store.close}
         epilog={<BasemapSelector map={display.map} />}
         components={{
-          content: PanelContainer.Unpadded,
+          content: LayersPanelContent,
           epilog: PanelContainer.Unpadded,
         }}
       >

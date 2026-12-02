@@ -12,6 +12,7 @@ export type ScrollAreaProps = PropsWithChildren<{
   orientation?: "vertical" | "horizontal";
   className?: string;
   style?: CSSProperties;
+  scrollbarColor?: string;
 }>;
 
 export function ScrollArea({
@@ -19,6 +20,7 @@ export function ScrollArea({
   orientation,
   className,
   style,
+  scrollbarColor,
 }: ScrollAreaProps) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -26,12 +28,14 @@ export function ScrollArea({
 
   const allowVertical = orientation !== "horizontal";
   const allowHorizontal = orientation !== "vertical";
+  const thumbStyle =
+    scrollbarColor === undefined ? undefined : { background: scrollbarColor };
 
   return (
     <div
       className={classNames("ngw-gui-scroll-area", className)}
       data-orientation={orientation}
-      style={style}
+      style={{ overflow: "hidden", ...style }}
     >
       <div
         className="ngw-gui-scroll-area-viewport hide-scrollbar"
@@ -41,8 +45,8 @@ export function ScrollArea({
           {children}
         </div>
       </div>
-      {allowVertical && <ScrollBar {...vertical} />}
-      {allowHorizontal && <ScrollBar {...horizontal} />}
+      {allowVertical && <ScrollBar {...vertical} thumbStyle={thumbStyle} />}
+      {allowHorizontal && <ScrollBar {...horizontal} thumbStyle={thumbStyle} />}
     </div>
   );
 }
