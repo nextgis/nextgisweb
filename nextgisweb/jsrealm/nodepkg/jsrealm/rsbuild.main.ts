@@ -60,6 +60,10 @@ export default {
 
   dev: commonDev("main"),
 
+  resolve: {
+    dedupe: ["react", "react-dom"],
+  },
+
   output: {
     ...commonOutput,
 
