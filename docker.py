@@ -1,4 +1,4 @@
-# // crater >= 2.3.0.dev1
+# // crater >= 2.3.0.dev2
 
 from pathlib import Path
 
@@ -14,13 +14,14 @@ class Package(PackageBase):
 @AppImage.on_apt.handler
 def on_apt(event):
     event.package(
-        "rustup",
         # uWSGI internal routing support
         "libpcre2-8-0",
         "libpcre2-dev",
         # For msgfmt and development
         "gettext",
     )
+
+    event.add_rustup()
 
     # Chrome for PDF generation
 
@@ -36,12 +37,20 @@ def on_apt(event):
         "unzip",
     )
 
+    chrome_url = "https://storage.googleapis.com/chrome-for-testing-public"
+    chrome_url = event.image.context.get_url(chrome_url)
+    event.setarg("CHROME_FOR_TESTING_URL", chrome_url)
+
+    nextgisweb_package = event.image.context.packages["nextgisweb"]
+    chrome_version = nextgisweb_package.settings.get("chrome_version", "stable")
+
     event.cleanup(
         "( : ",
         "    cd $(mktemp -d)",
         "    export NPM_CONFIG_UPDATE_NOTIFIER=false",
         "    export PUPPETEER_CACHE_DIR=$(pwd)",
-        "    path=$(npx --yes @puppeteer/browsers install --format '{{path}}' chrome-headless-shell@stable)",
+        "    name=chrome-headless-shell@{}".format(chrome_version),
+        "    path=$(npx --yes --package=@puppeteer/browsers --package=proxy-agent browsers install --format '{{path}}' --base-url $CHROME_FOR_TESTING_URL $name)",
         "    cp -a $(dirname $path) /opt/chrome",
         "    ln -s /opt/chrome/chrome-headless-shell /usr/local/bin/chrome",
         "    rm -rf $(pwd)",
@@ -72,7 +81,7 @@ def on_package_files(event):
 
 @AppImage.on_virtualenv.handler
 def on_virtualenv(event):
-    pip_install = f"{event.path}/bin/pip install --no-cache-dir"
+    pip_install = f"{event.path}/bin/pip install"
     event.before_install(
         f"{pip_install} setuptools packaging",
         f"gdal_numpy_spec=$(cd package/nextgisweb; {event.path}/bin/python setup.py gdal_numpy_spec)",
@@ -82,10 +91,7 @@ def on_virtualenv(event):
 
     # Build native MVT encoder from source with a temporary Rust toolchain, which is removed in the
     # same layer. The toolchain version is pinned by rust-toolchain.toml.
-    event.before_install(
-        "export RUSTUP_HOME=/tmp/rustup CARGO_HOME=/tmp/cargo PATH=/tmp/cargo/bin:$PATH",
-        "rustup set profile minimal",
-    )
+    event.rust_configure()
     event.requirement("$CRATER_ROOT/package/nextgisweb/crate/mvt")
 
     event.before_install(
@@ -94,7 +100,6 @@ def on_virtualenv(event):
     )
 
     event.after_install(
-        "rm -rf /tmp/rustup /tmp/cargo",
         "ln -s package/nextgisweb/.prettierrc.cjs $CRATER_ROOT/",
         "ln -s package/nextgisweb/eslint.config.ts $CRATER_ROOT/",
     )
