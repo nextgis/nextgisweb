@@ -1,6 +1,6 @@
 from functools import partial
 from typing import Any
-from urllib.parse import unquote, urljoin, urlparse
+from urllib.parse import urljoin, urlparse
 
 from msgspec import Struct
 
@@ -100,20 +100,6 @@ def clone(context: WebMap, request: Request):
         props=dict(id=context.id),
         obj=context,
         title=gettext("Clone web map"),
-    )
-
-
-@react_renderer("@nextgisweb/webmap/preview-embedded")
-def preview_embedded(request: Request):
-    iframe = None
-    if "iframe" in request.POST:
-        iframe = unquote(unquote(request.POST["iframe"]))
-        request.response.headerlist.append(("X-XSS-Protection", "0"))
-
-    return dict(
-        title=gettext("Embedded webmap preview"),
-        props=dict(iframe=iframe),
-        limit_width=False,
     )
 
 
@@ -220,13 +206,6 @@ def setup_pyramid(comp: WebMapComponent, config: Configurator):
         r"/resource/{id:uint}/clone",
         factory=resource_factory,
         get=clone,
-    )
-
-    config.add_route(
-        "webmap.preview_embedded",
-        "/webmap/embedded-preview",
-        get=preview_embedded,
-        post=preview_embedded,
     )
 
     config.add_route(

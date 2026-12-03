@@ -6,11 +6,11 @@ msgstr "Тайлы"
 msgid "Image"
 msgstr "Изображение"
 
-#: api.py:490
+#: api.py:491
 msgid "Unknown panorama provider '{}'."
 msgstr "Неизвестный провайдер панорам '{}'."
 
-#: api.py:492
+#: api.py:493
 msgid "API key for panorama provider '{}' is required."
 msgstr "Для провайдера панорам '{}' API ключ обязателен."
 
@@ -307,12 +307,12 @@ msgid "Current zoom level"
 msgstr "Текущий зум"
 
 #: nodepkg/map-component/control/ZoomControl.tsx:81
-#: nodepkg/map-component/tool/ToolZoom.tsx:21 nodepkg/map-controls/map-tools.ts:23
+#: nodepkg/map-component/tool/ToolZoom.tsx:21 nodepkg/map-controls/map-tools.ts:30
 msgid "Zoom in"
 msgstr "Приблизить"
 
 #: nodepkg/map-component/control/ZoomControl.tsx:82
-#: nodepkg/map-component/tool/ToolZoom.tsx:21 nodepkg/map-controls/map-tools.ts:38
+#: nodepkg/map-component/tool/ToolZoom.tsx:21 nodepkg/map-controls/map-tools.ts:45
 msgid "Zoom out"
 msgstr "Отодвинуть"
 
@@ -321,26 +321,26 @@ msgid "Back to the initial extent"
 msgstr "Вернуться к начальному охвату"
 
 #: nodepkg/map-component/tool/ToolMeasure/ToolMeasure.tsx:71
-#: nodepkg/map-controls/map-tools.ts:68
+#: nodepkg/map-controls/map-tools.ts:75
 msgid "Measure distance"
 msgstr "Измерение расстояния"
 
 #: nodepkg/map-component/tool/ToolMeasure/ToolMeasure.tsx:72
-#: nodepkg/map-controls/map-tools.ts:83
+#: nodepkg/map-controls/map-tools.ts:90
 msgid "Measure area"
 msgstr "Измерение площади"
 
-#: nodepkg/map-component/tool/ToolPanorama/ToolPanorama.tsx:24
-#: nodepkg/map-controls/map-tools.ts:74
+#: nodepkg/map-component/tool/ToolPanorama/ToolPanorama.tsx:29
+#: nodepkg/map-controls/map-tools.ts:111 nodepkg/settings/SettingsForm.tsx:272
 msgid "Search panorama"
 msgstr "Поиск панорам"
 
-#: nodepkg/map-component/tool/ToolPanorama/ToolPanorama.tsx:25
+#: nodepkg/map-component/tool/ToolPanorama/ToolPanorama.tsx:30
 #: nodepkg/panorama/PanoramaViewer.tsx:28
 msgid "No panorama available at this location"
 msgstr "В указанной точке панорамы не найдены"
 
-#: nodepkg/map-component/tool/ToolPanorama/ToolPanorama.tsx:26
+#: nodepkg/map-component/tool/ToolPanorama/ToolPanorama.tsx:31
 #: nodepkg/panorama/PanoramaViewer.tsx:32
 msgid ""
 "The panorama service is currently unavailable. Please try again at a later "
@@ -378,7 +378,7 @@ msgid "Layer is not visible"
 msgstr "Слой не включен"
 
 #: nodepkg/map-component/tool/ToolSwipe/ToolSwipe.tsx:50
-#: nodepkg/map-controls/map-tools.ts:53
+#: nodepkg/map-controls/map-tools.ts:60
 msgid "Vertical swipe"
 msgstr "Вертикальная шторка"
 
@@ -416,12 +416,12 @@ msgid "Locate me"
 msgstr "Определить мое местоположение"
 
 #: nodepkg/map-controls/map-controls.ts:154
-#: nodepkg/map-controls/map-controls.ts:159 nodepkg/settings/SettingsForm.tsx:90
+#: nodepkg/map-controls/map-controls.ts:159 nodepkg/settings/SettingsForm.tsx:119
 #: option/base.py:39
 msgid "Identification"
 msgstr "Идентификация"
 
-#: nodepkg/map-controls/map-tools.ts:99
+#: nodepkg/map-controls/map-tools.ts:127
 msgid "Cursor coordinates / extent"
 msgstr "Координаты курсора / охвата"
 
@@ -689,31 +689,31 @@ msgstr "Масштабная линейка"
 msgid "Custom scale"
 msgstr "Произвольный масштаб"
 
-#: nodepkg/panel/print/options.tsx:14
+#: nodepkg/panel/print/options.tsx:12
 msgid "Portrait"
 msgstr "Портретный"
 
-#: nodepkg/panel/print/options.tsx:15
+#: nodepkg/panel/print/options.tsx:13
 msgid "Landscape"
 msgstr "Ландшафтный"
 
-#: nodepkg/panel/print/options.tsx:51
+#: nodepkg/panel/print/options.tsx:49
 msgid "Custom size"
 msgstr "Настраиваемый"
 
-#: nodepkg/panel/print/options.tsx:67
+#: nodepkg/panel/print/options.tsx:69
 msgid "JPEG"
 msgstr "JPEG"
 
-#: nodepkg/panel/print/options.tsx:68
+#: nodepkg/panel/print/options.tsx:70
 msgid "PNG"
 msgstr "PNG"
 
-#: nodepkg/panel/print/options.tsx:69
+#: nodepkg/panel/print/options.tsx:71
 msgid "TIFF"
 msgstr "TIFF"
 
-#: nodepkg/panel/print/options.tsx:70
+#: nodepkg/panel/print/options.tsx:72
 msgid "PDF"
 msgstr "PDF"
 
@@ -828,71 +828,72 @@ msgstr "Выберите панели"
 msgid "None"
 msgstr "Нет"
 
-#: nodepkg/panel/share/SharePanel.tsx:301
+#: nodepkg/panel/share/SharePanel.tsx:299
 msgid "Active panel"
 msgstr "Активная панель"
 
-#: nodepkg/panel/share/SharePanel.tsx:333
+#: nodepkg/panel/share/SharePanel.tsx:331
 msgid "The map link copied to clipboard."
 msgstr "Ссылка на карту скопирована в буфер обмена."
 
-#: nodepkg/panel/share/SharePanel.tsx:336
+#: nodepkg/panel/share/SharePanel.tsx:334
 msgid "Copy link"
 msgstr "Копировать ссылку"
 
-#: nodepkg/panel/share/SharePanel.tsx:370
+#: nodepkg/panel/share/SharePanel.tsx:368
 msgid "Optional fragment label"
 msgstr "Необязательное название фрагмента"
 
-#: nodepkg/panel/share/SharePanel.tsx:378
+#: nodepkg/panel/share/SharePanel.tsx:376
 msgid "Embed code for your site"
 msgstr "Вставить карту на сайт"
 
-#: nodepkg/panel/share/SharePanel.tsx:380
+#: nodepkg/panel/share/SharePanel.tsx:378
 msgid "Map size:"
 msgstr "Размер карты:"
 
-#: nodepkg/panel/share/SharePanel.tsx:382
+#: nodepkg/panel/share/SharePanel.tsx:380
 msgid "Width, px"
 msgstr "Ширина, пикс."
 
-#: nodepkg/panel/share/SharePanel.tsx:390
+#: nodepkg/panel/share/SharePanel.tsx:388
 msgid "Height, px"
 msgstr "Высота, пикс."
 
-#: nodepkg/panel/share/SharePanel.tsx:396
+#: nodepkg/panel/share/SharePanel.tsx:394
 msgid "px"
 msgstr "px"
 
-#: nodepkg/panel/share/SharePanel.tsx:399
+#: nodepkg/panel/share/SharePanel.tsx:397
 msgid "Map tools"
 msgstr "Инструменты карты"
 
-#: nodepkg/panel/share/SharePanel.tsx:407 option/base.py:29
+#: nodepkg/panel/share/SharePanel.tsx:405 option/base.py:29
 msgid "Panels"
 msgstr "Панели"
 
-#: nodepkg/panel/share/SharePanel.tsx:422
+#: nodepkg/panel/share/SharePanel.tsx:420
 msgid "Link to main map"
 msgstr "Ссылка на основную карту"
 
-#: nodepkg/panel/share/SharePanel.tsx:430
+#: nodepkg/panel/share/SharePanel.tsx:428
 msgid "Generate events"
 msgstr "Генерация событий"
 
-#: nodepkg/panel/share/SharePanel.tsx:433
+#: nodepkg/panel/share/SharePanel.tsx:431
 msgid "Embed code"
 msgstr "Код для встраивания"
 
-#: nodepkg/panel/share/SharePanel.tsx:441
+#: nodepkg/panel/share/SharePanel.tsx:437
 msgid "The embed code copied to clipboard."
 msgstr "Код для встраивания скопирован в буфер обмена."
 
-#: nodepkg/panel/share/SharePanel.tsx:443
+#: nodepkg/panel/share/SharePanel.tsx:439
 msgid "Copy code"
 msgstr "Копировать код"
 
-#: nodepkg/panel/share/SharePanel.tsx:446
+#: nodepkg/panel/share/SharePanel.tsx:446 nodepkg/panel/share/SharePanel.tsx:450
+#: nodepkg/panel/share/SharePanel.tsx:458
 msgid "Preview"
 msgstr "Предпросмотр"
 
@@ -900,11 +901,11 @@ msgstr "Предпросмотр"
 msgid "Share"
 msgstr "Поделиться"
 
-#: nodepkg/panorama/provider/plugin.ts:9
+#: nodepkg/panorama/provider/plugin.ts:16
 msgid "Google Street View"
 msgstr "Google Street View"
 
-#: nodepkg/panorama/provider/plugin.ts:20
+#: nodepkg/panorama/provider/plugin.ts:27
 msgid "Yandex Panorama"
 msgstr "Яндекс Панорама"
 
@@ -1032,33 +1033,13 @@ msgstr "Редактировать слой"
 msgid "Edit style"
 msgstr "Редактировать стиль"
 
-#: nodepkg/plugin/zoom-to-group/ZoomToGroupPlugin.tsx:66
+#: nodepkg/plugin/zoom-to-group/ZoomToGroupPlugin.tsx:67
 msgid "Zoom to group"
 msgstr "Увеличить до группы"
 
 #: nodepkg/plugin/zoom-to-layer/ZoomToLayerPlugin.tsx:23
 msgid "Zoom to layer"
 msgstr "Увеличить до слоя"
-
-#: nodepkg/preview-embedded/PreviewEmbedded.tsx:8
-msgid "This page is for a preview of the web map to be embedded on the site."
-msgstr ""
-"Эта страница предназначена для предпросмотра веб карты, которую необходимо "
-"встроить на сайт."
-
-#: nodepkg/preview-embedded/PreviewEmbedded.tsx:9
-msgid ""
-"Most likely, you went from the \"Share\" section of the web map and refreshed"
-" the page."
-msgstr ""
-"Скорее всего, вы перешли из секции \"Поделиться\" веб карты и обновили "
-"страницу."
-
-#: nodepkg/preview-embedded/PreviewEmbedded.tsx:10
-msgid "To generate a preview, go back to the web map page and click \"Preview\"."
-msgstr ""
-"Для генерации предпросмотра вернитесь на страницу веб карты и нажмите "
-"\"Предпросмотр\"."
 
 #: nodepkg/resource-action-plugin.tsx:44 view.py:102
 msgid "Clone web map"
@@ -1219,11 +1200,6 @@ msgstr "Неверные значения. Например, ru или gb,de"
 msgid "Yandex.Maps API Geocoder Key"
 msgstr "Ключ геокодера API Яндекс.Карт"
 
-#: nodepkg/settings/SettingsForm.tsx:272
-#: nodepkg/webmap-panorama-tab/WebMapPanoramaStore.ts:67 view.py:163
-msgid "Panorama"
-msgstr "Панорама"
-
 #: nodepkg/settings/SettingsForm.tsx:287
 #: nodepkg/ui/annotation-dialog/AnnotationsModal.tsx:187
 #: nodepkg/ui/finish-editing-dialog/FinishEditingDialog.tsx:62
@@ -1373,15 +1349,19 @@ msgstr "акр"
 msgid "Go to"
 msgstr "Перейти"
 
-#: nodepkg/webmap-feature-grid-tab/WebMapFeatureGridTab.tsx:183
+#: nodepkg/webmap-feature-grid-tab/WebMapFeatureGridTab.tsx:182
 msgid "Selected feature has no geometry"
 msgstr "Выбранный объект не имеет геометрии"
+
+#: nodepkg/webmap-panorama-tab/WebMapPanorama.tsx:28 view.py:148
+msgid "Panorama"
+msgstr "Панорама"
 
 #: nodepkg/webmap-tabs/WebMapTabs.tsx:16
 msgid "Loading"
 msgstr "Загрузка"
 
-#: nodepkg/zoom-to-filtered-btn/ZoomToFilteredBtn.tsx:17
+#: nodepkg/zoom-to-filtered-btn/ZoomToFilteredBtn.tsx:18
 msgid "Zoom to filtered features"
 msgstr "Приблизить к найденным объектам"
 
@@ -1413,10 +1393,6 @@ msgstr "Встраивание веб-карты не разрешено для 
 msgid "View the map on %s"
 msgstr "Посмотреть карту на %s"
 
-#: view.py:114
-msgid "Embedded webmap preview"
-msgstr "Просмотр встроенной веб-карты"
-
-#: view.py:125
+#: view.py:110
 msgid "Web map settings"
 msgstr "Настройки веб-карты"

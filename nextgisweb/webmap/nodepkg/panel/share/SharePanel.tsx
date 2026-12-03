@@ -154,10 +154,11 @@ const SharePanel = observer<PanelPluginWidgetProps>(({ store, display }) => {
   const { panelManager, treeStore } = display;
   const [mapLink, setMapLink] = useState("");
   const [widthMap, setWidthMap] = useState(800);
-  const [heightMap, setHeightMap] = useState(600);
+  const [heightMap, setHeightMap] = useState(500);
   const [addLinkToMap, setAddLinkToMap] = useState(true);
   const [generateEvents, setGenerateEvents] = useState(false);
-  const [embedCode, setEmbedCode] = useState("");
+  const [iframeSrc, setIframeSrc] = useState("");
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [controls, setControls] = useState<string[]>([]);
   const [panelsOptions, setPanelsOptions] = useState<PanelOption[]>([]);
   const [panels, setPanels] = useState<string[]>([]);
@@ -167,6 +168,10 @@ const SharePanel = observer<PanelPluginWidgetProps>(({ store, display }) => {
   const favLabelRef = useRef<InputRef>(null);
   const [favLabelValue, setFavLabelValue] = useState("");
 
+  const embedCode = iframeSrc
+    ? makeIframeTag(iframeSrc, heightMap, widthMap)
+    : "";
+
   const updatePermalinkUrl = useCallback(() => {
     const permalink = getPermalink({
       display,
@@ -175,8 +180,8 @@ const SharePanel = observer<PanelPluginWidgetProps>(({ store, display }) => {
     setMapLink(decodeURIComponent(permalink));
   }, [display, treeStore.visibleLayers]);
 
-  const updateEmbedCode = useCallback(() => {
-    const iframeSrc = getPermalink({
+  const updateIframeSrc = useCallback(() => {
+    const url = getPermalink({
       display,
       visibleItems: treeStore.visibleLayers,
       urlWithoutParams:
@@ -189,8 +194,7 @@ const SharePanel = observer<PanelPluginWidgetProps>(({ store, display }) => {
         panels,
       },
     });
-    const embedCode = makeIframeTag(iframeSrc, heightMap, widthMap);
-    setEmbedCode(embedCode);
+    setIframeSrc(url);
   }, [
     display,
     treeStore.visibleLayers,
@@ -200,8 +204,6 @@ const SharePanel = observer<PanelPluginWidgetProps>(({ store, display }) => {
     activePanel,
     controls,
     panels,
-    heightMap,
-    widthMap,
   ]);
 
   useEffect(() => {
@@ -210,7 +212,7 @@ const SharePanel = observer<PanelPluginWidgetProps>(({ store, display }) => {
     const updateTexts = debounce(() => {
       if (!isMounted || !display.map.started) return;
       updatePermalinkUrl();
-      updateEmbedCode();
+      updateIframeSrc();
     });
 
     const unsubscribe = display.map.adapter.subscribe(updateTexts);
@@ -227,17 +229,15 @@ const SharePanel = observer<PanelPluginWidgetProps>(({ store, display }) => {
     display.map.activeBasemapKey,
     display.map.adapter,
     display.map.mapMode,
-    updateEmbedCode,
+    updateIframeSrc,
     updatePermalinkUrl,
   ]);
 
   useEffect(() => {
     if (display.map.started) {
-      updateEmbedCode();
+      updateIframeSrc();
     }
   }, [
-    widthMap,
-    heightMap,
     addLinkToMap,
     generateEvents,
     controls,
@@ -245,7 +245,7 @@ const SharePanel = observer<PanelPluginWidgetProps>(({ store, display }) => {
     activePanel,
     display.map.activeBasemapKey,
     display.map.started,
-    updateEmbedCode,
+    updateIframeSrc,
   ]);
 
   useEffect(() => {
@@ -288,8 +288,6 @@ const SharePanel = observer<PanelPluginWidgetProps>(({ store, display }) => {
       .sort((a, b) => a.title.localeCompare(b.title));
     setPanelsOptions(panelsForTinyMap);
   }, [panelManager, panelManager.sorted]);
-
-  const previewUrl = routeURL("webmap.preview_embedded");
 
   let activePanelSelect;
   if (panels.length) {
@@ -433,20 +431,37 @@ const SharePanel = observer<PanelPluginWidgetProps>(({ store, display }) => {
           <label>{gettext("Embed code")}</label>
           <CodeArea value={embedCode} rows={4} />
         </div>
-        <form action={previewUrl} method="POST" target="_blank">
-          <input type="hidden" name="iframe" value={encodeURI(embedCode)} />
-          <Space.Compact>
-            <CopyToClipboardButton
-              getTextToCopy={() => embedCode}
-              messageInfo={gettext("The embed code copied to clipboard.")}
-            >
-              {gettext("Copy code")}
-            </CopyToClipboardButton>
-            <Button icon={<PreviewIcon />} htmlType="submit">
-              {gettext("Preview")}
-            </Button>
-          </Space.Compact>
-        </form>
+        <Space.Compact>
+          <CopyToClipboardButton
+            getTextToCopy={() => embedCode}
+            messageInfo={gettext("The embed code copied to clipboard.")}
+          >
+            {gettext("Copy code")}
+          </CopyToClipboardButton>
+          <Button
+            icon={<PreviewIcon />}
+            onClick={() => setPreviewOpen(true)}
+            disabled={!iframeSrc}
+          >
+            {gettext("Preview")}
+          </Button>
+        </Space.Compact>
+        <Modal
+          title={gettext("Preview")}
+          open={previewOpen}
+          onCancel={() => setPreviewOpen(false)}
+          footer={null}
+          destroyOnHidden
+          width="fit-content"
+        >
+          <iframe
+            title={gettext("Preview")}
+            src={iframeSrc}
+            width={widthMap}
+            height={heightMap}
+            style={{ maxWidth: "100%", border: "none" }}
+          />
+        </Modal>
         <CORSWarning />
       </PanelSection>
     </PanelContainer>
