@@ -3,13 +3,14 @@ import { entrypointsLoader } from "../compat/util/entrypointLoader";
 import type { LayerAdapters } from "../layer-adapter";
 
 import { createImageLayer } from "./createImageLayer";
-import { createGeoTIFFLayerAdapter, createMvtLayer } from "./createLayer";
+import { createGeoTIFFLayerAdapter } from "./createLayer";
 import { createURLLayer } from "./createURLLayer";
 import { OlGeoJsonLayerAdapter } from "./layer/OlGeoJsonLayerAdapter";
 import type { OlLayerAdapter } from "./layer/OlLayerAdapter";
+import { OlMvtLayerAdapter } from "./layer/OlMvtLayerAdapter";
 
 export const layerAdapters: LayerAdapters<OlLayerAdapter> = {
-  mvt: createMvtLayer,
+  mvt: (options) => new OlMvtLayerAdapter(options),
   image: createImageLayer,
   geotiff: createGeoTIFFLayerAdapter,
   tile: createURLLayer,

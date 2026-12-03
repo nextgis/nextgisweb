@@ -5,12 +5,63 @@ import { LoadingWrapper } from "@nextgisweb/gui/component";
 import type { Extent } from "@nextgisweb/layer/type/api";
 import { useRoute } from "@nextgisweb/pyramid/hook";
 import { useRouteGet } from "@nextgisweb/pyramid/hook/useRouteGet";
+import type { CompositeRead } from "@nextgisweb/resource/type/api";
+import type { LayerSymbols } from "@nextgisweb/webmap/compat/type";
 import { NGWLayer, URLLayer } from "@nextgisweb/webmap/map-component";
 import type { LayerType } from "@nextgisweb/webmap/map-component";
 import { OpacityControl } from "@nextgisweb/webmap/map-component/control/OpacityControl";
 import { PreviewMap } from "@nextgisweb/webmap/preview-map";
 
 import { extentInterfaces, mvtInterfaces } from "../constant";
+
+import { PreviewStyleLayer } from "./PreviewStyleLayer";
+
+function PreviewResourceLayer({
+  resourceId,
+  layerType,
+  resource,
+  opacity,
+}: {
+  resourceId: number;
+  layerType: LayerType;
+  resource?: CompositeRead;
+  opacity: number;
+}) {
+  const [styleId, setStyleId] = useState(resourceId);
+  const [selections, setSelections] = useState<Record<number, LayerSymbols>>(
+    {}
+  );
+  const selection = selections[styleId];
+  const activeLayerType = styleId === resourceId ? layerType : "image";
+
+  const changeSymbols = (symbols: LayerSymbols) => {
+    setSelections((previous) => ({ ...previous, [styleId]: symbols }));
+  };
+
+  return (
+    <NGWLayer
+      resourceId={styleId}
+      layerType={activeLayerType}
+      layerOptions={{
+        title: resource?.resource.display_name,
+        geometryType: resource?.feature_layer?.geometry_type,
+        symbols: selection,
+      }}
+      zIndex={1}
+      opacity={opacity}
+    >
+      {resource && (
+        <PreviewStyleLayer
+          resource={resource.resource}
+          onStyleChange={layerType === "MVT" ? setStyleId : undefined}
+          onSymbolsChange={
+            activeLayerType === "image" ? changeSymbols : undefined
+          }
+        />
+      )}
+    </NGWLayer>
+  );
+}
 
 export function PreviewLayer({
   style,
@@ -88,7 +139,11 @@ export function PreviewLayer({
         style={{ height: "100%" }}
         basemap={!isBasemapResource}
       >
-        <OpacityControl value={opacity} onChange={setOpacity} />
+        <OpacityControl
+          value={opacity}
+          position="top-right"
+          onChange={setOpacity}
+        />
         {basemap?.url ? (
           <URLLayer
             type={basemap.type}
@@ -103,10 +158,11 @@ export function PreviewLayer({
             }}
           />
         ) : (
-          <NGWLayer
+          <PreviewResourceLayer
+            key={id}
             resourceId={id}
+            resource={resData}
             layerType={layerType}
-            zIndex={1}
             opacity={opacity}
           />
         )}

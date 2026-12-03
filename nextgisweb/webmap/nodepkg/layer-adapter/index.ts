@@ -20,4 +20,4 @@ export type {
   TileLayerDefinition,
 } from "./type";
 
-export type { CoreLayer } from "./CoreLayer";
+export type { CoreLayer, LayerLegendOptions } from "./CoreLayer";

@@ -1,6 +1,8 @@
 import { routeURL } from "@nextgisweb/pyramid/api";
 import type { LayerSymbols } from "@nextgisweb/webmap/compat/type";
 
+import { NO_LAYER_SYMBOLS } from "./symbolsIntervals";
+
 const storageKey = "ngw.render.refresh";
 let renderChangeStamps: Record<string, number>;
 
@@ -29,22 +31,28 @@ export function refreshRenderCache(styleId: number | string): number {
 
 export interface RenderStyleOptions {
   filter?: string | null;
-  symbols?: LayerSymbols;
+  symbols?: LayerSymbols | string;
 }
 
 export function renderStyleParams(
-  styleId: number | string,
-  { filter, symbols }: RenderStyleOptions
+  styleId: number | string | null,
+  { filter, symbols }: RenderStyleOptions,
+  params = new URLSearchParams()
 ): URLSearchParams {
-  const params = new URLSearchParams();
+  if (styleId === null) return params;
   if (filter) params.set("filter[" + styleId + "]", filter);
-  if (Array.isArray(symbols) && symbols.length) {
-    const value = symbols.join(",");
-    if (value !== "-1") {
-      params.set("symbols[" + styleId + "]", value);
-    }
+  const value = Array.isArray(symbols) ? symbols.join(",") : symbols;
+  if (value && value !== NO_LAYER_SYMBOLS) {
+    params.set("symbols[" + styleId + "]", value);
   }
   return params;
+}
+
+export function renderImageUrl(styleId: number): string {
+  return (
+    routeURL("render.image") +
+    `?resource=${styleId}&extent={bbox}&size={width},{height}&nd=204`
+  );
 }
 
 export function renderTileUrl(
@@ -59,9 +67,7 @@ export function renderTileUrl(
     resource: String(styleId),
     nd: String(nd),
   });
-  for (const [key, value] of renderStyleParams(styleId, style)) {
-    params.set(key, value);
-  }
+  renderStyleParams(styleId, style, params);
   if (changeStamp) {
     params.set("_refresh", String(changeStamp));
   }

@@ -3,7 +3,7 @@
   row-gap: 2px;
   flex-direction: column;
 
-  &.checkable {
+  .ngw-webmap-layers-tree &.checkable {
     margin-inline-start: -20px;
   }
 
@@ -22,6 +22,15 @@
     > .ant-checkbox-wrapper {
       align-self: start;
       scale: 0.75;
+    }
+
+    > .legend-react-icon {
+      display: inline-grid;
+      flex: none;
+      place-items: center;
+      inline-size: 20px;
+      block-size: 20px;
+      overflow: hidden;
     }
 
     > .legend-title {

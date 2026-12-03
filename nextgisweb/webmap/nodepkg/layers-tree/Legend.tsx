@@ -1,10 +1,12 @@
 import { observer } from "mobx-react-lite";
+import { isValidElement } from "react";
 
 import { Checkbox, ConfigProvider, useToken } from "@nextgisweb/gui/antd";
-import type { LegendSymbol as NGWLegendSymbol } from "@nextgisweb/render/type/api";
 
+import type { LayerSymbols } from "../compat/type";
+import type { LayerLegendSymbol } from "../layer-adapter/CoreLayer";
 import type { TreeLayerStore } from "../store/tree-store/TreeItemStore";
-import { restoreSymbols } from "../utils/symbolsIntervals";
+import { getLegendSymbolRender } from "../utils/symbolsIntervals";
 
 import "./Legend.less";
 
@@ -13,29 +15,31 @@ interface LegendProps {
   checkable: boolean;
 }
 
-interface LegendSymbolProps {
+interface LegendSymbolsProps {
+  symbols: readonly LayerLegendSymbol[];
+  opacity?: number | null;
+  selection?: LayerSymbols;
+  onSymbolToggle?: (index: number, enabled: boolean) => void;
+}
+
+interface LegendSymbolProps extends Pick<
+  LegendSymbolsProps,
+  "opacity" | "onSymbolToggle"
+> {
   render: boolean | null;
-  symbol: NGWLegendSymbol;
-  nodeData: TreeLayerStore;
-  checkable: boolean;
+  symbol: LayerLegendSymbol;
 }
 
 const LegendSymbol = observer(
-  ({ render, symbol, nodeData, checkable }: LegendSymbolProps) => {
-    if (!render && !checkable) {
-      return null;
-    }
-    const { opacity } = nodeData;
+  ({ render, symbol, opacity, onSymbolToggle }: LegendSymbolProps) => {
     let checkbox;
-    if (checkable) {
+    if (onSymbolToggle) {
       checkbox =
         render !== null ? (
           <Checkbox
             style={{ width: "16px" }}
-            defaultChecked={render}
-            onChange={(e) => {
-              nodeData.setLayerLegendSymbol(symbol.index, e.target.checked);
-            }}
+            checked={render}
+            onChange={(e) => onSymbolToggle(symbol.index, e.target.checked)}
             onClick={(evt) => evt.stopPropagation()}
           />
         ) : (
@@ -46,12 +50,21 @@ const LegendSymbol = observer(
     return (
       <div className="legend-symbol" title={symbol.display_name}>
         {checkbox}
-        <img
-          width={20}
-          height={20}
-          src={"data:image/png;base64," + symbol.icon.data}
-          style={{ opacity: opacity ?? undefined }}
-        />
+        {isValidElement(symbol.icon) ? (
+          <span
+            className="legend-react-icon"
+            style={{ opacity: opacity ?? undefined }}
+          >
+            {symbol.icon}
+          </span>
+        ) : (
+          <img
+            width={20}
+            height={20}
+            src={"data:image/png;base64," + symbol.icon.data}
+            style={{ opacity: opacity ?? undefined }}
+          />
+        )}
         <div className="legend-title">{symbol.display_name}</div>
       </div>
     );
@@ -60,59 +73,59 @@ const LegendSymbol = observer(
 
 LegendSymbol.displayName = "LegendSymbol";
 
-export const Legend = observer(({ nodeData, checkable }: LegendProps) => {
-  const { token } = useToken();
-
-  const { legendInfo } = nodeData;
-
-  let intervals: Record<number, boolean> | "-1" | undefined;
-
-  if (nodeData.isLayer()) {
-    if (Array.isArray(nodeData.symbols)) {
-      intervals = restoreSymbols(nodeData.symbols);
-    } else if (nodeData.symbols === "-1") {
-      intervals = "-1";
-    }
-  }
-
-  if (!legendInfo.open) {
-    return <></>;
-  }
-
-  const blockClassName = checkable ? "checkable" : "uncheckable";
-  return (
-    <div className={`legend-block ${blockClassName}`}>
-      <ConfigProvider
-        theme={{
-          components: {
-            Checkbox: {
-              colorPrimary: token.colorWhite,
-              colorPrimaryHover: token.colorWhite,
-              colorWhite: token.colorPrimary,
+export const LegendSymbols = observer(
+  ({ symbols, opacity, selection, onSymbolToggle }: LegendSymbolsProps) => {
+    const { token } = useToken();
+    const getRender = getLegendSymbolRender(selection);
+    const blockClassName = onSymbolToggle ? "checkable" : "uncheckable";
+    return (
+      <div className={`legend-block ${blockClassName}`}>
+        <ConfigProvider
+          theme={{
+            components: {
+              Checkbox: {
+                colorPrimary: token.colorWhite,
+                colorPrimaryHover: token.colorWhite,
+                colorWhite: token.colorPrimary,
+              },
             },
-          },
-        }}
-      >
-        {legendInfo.symbols?.map((s, idx) => {
-          const render =
-            intervals === "-1"
-              ? false
-              : intervals
-                ? !!intervals[s.index]
-                : s.render;
-
-          return (
+          }}
+        >
+          {symbols.map((symbol) => (
             <LegendSymbol
-              key={idx}
-              symbol={s}
-              checkable={checkable}
-              render={render}
-              nodeData={nodeData}
+              key={symbol.index}
+              render={getRender(symbol)}
+              symbol={symbol}
+              opacity={opacity}
+              onSymbolToggle={onSymbolToggle}
             />
-          );
-        })}
-      </ConfigProvider>
-    </div>
+          ))}
+        </ConfigProvider>
+      </div>
+    );
+  }
+);
+
+LegendSymbols.displayName = "LegendSymbols";
+
+export const Legend = observer(({ nodeData, checkable }: LegendProps) => {
+  const { legendInfo, symbols: selection, opacity } = nodeData;
+
+  if (!legendInfo.open || !legendInfo.symbols) {
+    return null;
+  }
+
+  return (
+    <LegendSymbols
+      symbols={
+        checkable
+          ? legendInfo.symbols
+          : legendInfo.symbols.filter(getLegendSymbolRender(selection))
+      }
+      selection={checkable ? selection : undefined}
+      opacity={opacity}
+      onSymbolToggle={checkable ? nodeData.setLayerLegendSymbol : undefined}
+    />
   );
 });
 

@@ -19,9 +19,7 @@ export default class XYZ extends OlLayerAdapter<
   XYZSourceOptions
 > {
   protected createSource(options: XYZSourceOptions): XYZSource {
-    const source = new XYZSource(options);
-    this.updateSymbols(this.symbols);
-    return source;
+    return new XYZSource(options);
   }
 
   protected createLayer(
@@ -50,14 +48,12 @@ export default class XYZ extends OlLayerAdapter<
   private updateSymbols(symbols: LayerSymbols) {
     const val =
       Array.isArray(symbols) && symbols.length ? symbols.join(",") : null;
-    if (val) {
-      const urls = this.olSource.getUrls();
-      if (urls && urls.length > 0) {
-        const updatedUrls = urls.map((url) =>
-          this.updateUrlParam(url, "symbols", val, (v) => (v !== "-1" ? v : ""))
-        );
-        this.olSource.setUrls(updatedUrls);
-      }
+    const urls = this.olSource.getUrls();
+    if (urls && urls.length > 0) {
+      const updatedUrls = urls.map((url) =>
+        this.updateUrlParam(url, "symbols", val, (v) => (v !== "-1" ? v : ""))
+      );
+      this.olSource.setUrls(updatedUrls);
     }
   }
 

@@ -1,12 +1,19 @@
-#: favorite.py:6 nodepkg/resource-children-action-plugin.tsx:17 view.py:24
-#: view.py:57
+#: favorite.py:6 nodepkg/resource-action-plugin.tsx:17 view.py:21
 msgid "Preview"
 msgstr "Просмотр"
 
-#: nodepkg/preview-layer/PreviewLayerModal.tsx:37
+#: nodepkg/preview-layer/PreviewLayerModal.tsx:34
 msgid "Close"
 msgstr "Закрыть"
 
-#: nodepkg/preview-layer/PreviewLayerModal.tsx:45
+#: nodepkg/preview-layer/PreviewLayerModal.tsx:42
 msgid "Open in a new tab"
 msgstr "Открыть в новой вкладке"
+
+#: nodepkg/preview-layer/PreviewStyleLayer.tsx:20
+msgid "Style symbols"
+msgstr "Символы стиля"
+
+#: nodepkg/preview-layer/PreviewStyleLayer.tsx:21
+msgid "Vector layer style"
+msgstr "Стиль векторного слоя"

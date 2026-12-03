@@ -1,5 +1,5 @@
 import classNames from "classnames";
-import type { CSSProperties, MouseEvent, ReactNode } from "react";
+import type { CSSProperties, MouseEvent, ReactNode, Ref } from "react";
 
 import type { CreateControlOptions } from "@nextgisweb/webmap/control-container/ControlContainer";
 
@@ -14,12 +14,14 @@ interface ButtonControlOptions extends CreateControlOptions {
   title?: string;
   btnStyle?: CSSProperties;
   btnClassName?: string;
-  onClick?: () => void | Promise<void>;
+  ref?: Ref<HTMLButtonElement>;
+  onClick?: (event: MouseEvent<HTMLButtonElement>) => void | Promise<void>;
 }
 
 export type ButtonControlProps = ControlProps<ButtonControlOptions>;
 
 export function ButtonControl({
+  ref,
   bar = true,
   title,
   style,
@@ -34,7 +36,7 @@ export function ButtonControl({
 }: ButtonControlProps) {
   const onBtnClick = async (e: MouseEvent<HTMLButtonElement>) => {
     e.preventDefault();
-    if (onClick) await onClick();
+    if (onClick) await onClick(e);
   };
 
   return (
@@ -51,6 +53,7 @@ export function ButtonControl({
       {...rest}
     >
       <button
+        ref={ref}
         title={title}
         disabled={disabled}
         className={btnClassName}

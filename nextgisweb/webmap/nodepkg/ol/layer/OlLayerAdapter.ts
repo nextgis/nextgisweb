@@ -12,6 +12,7 @@ export interface LayerOptions {
   visible?: boolean;
   opacity?: number;
   isTopLayer?: boolean;
+  isBaseLayer?: boolean;
   maxResolution?: number;
   minResolution?: number;
   minZoom?: number;
@@ -72,6 +73,9 @@ export abstract class OlLayerAdapter<
     this.name = name;
     this.title = layerOptions.title || name;
     this.isTopLayer = layerOptions.isTopLayer ?? false;
+    if (layerOptions.isBaseLayer) {
+      this.isBaseLayer = true;
+    }
 
     this.olSource = this.createSource(sourceOptions as TSourceOptions);
     this.olLayer = this.createLayer({

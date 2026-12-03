@@ -3,6 +3,7 @@ import type { Geometry } from "ol/geom";
 import type { StyleLike } from "ol/style/Style";
 
 import type { FilterExpressionString } from "@nextgisweb/feature-layer/feature-filter/type";
+import type { FeatureLayerGeometryType } from "@nextgisweb/feature-layer/type/api";
 import type { RasterBand } from "@nextgisweb/raster-layer/type/api";
 import type { Style } from "@nextgisweb/sld/type/api";
 import type { LayerSymbols } from "@nextgisweb/webmap/compat/type";
@@ -66,6 +67,7 @@ export interface MvtLayerOptions extends LayerOptions {
   name: string;
   source: { url: string };
   style?: Style | StyleLike;
+  geometryType?: FeatureLayerGeometryType;
 }
 
 export interface ImageLayerOptions extends LayerOptions {

@@ -1,5 +1,3 @@
-import ImageLayer from "ol/layer/Image";
-import ImageWMS from "ol/source/ImageWMS";
 import { getUid } from "ol/util";
 
 import { isAbortError } from "@nextgisweb/gui/error/util";
@@ -9,21 +7,40 @@ import {
   transparentImage,
 } from "@nextgisweb/pyramid/util";
 import type { ImageLayerOptions } from "@nextgisweb/webmap/layer-adapter";
+import { renderStyleParams } from "@nextgisweb/webmap/utils/renderRequest";
 
-import { createNativeLayerAdapter } from "./createLayer";
+import Image from "./layer/Image";
+import type { LayerOptions } from "./layer/OlLayerAdapter";
 
-export function createImageLayer(options: ImageLayerOptions) {
-  const source = new ImageWMS({
-    url: options.source.url,
-    projection: options.source.projection,
+interface OlImageLayerOptions extends ImageLayerOptions, LayerOptions {
+  hmux?: boolean;
+}
+
+export function createImageLayer({
+  name,
+  source,
+  hmux,
+  ...options
+}: OlImageLayerOptions) {
+  return new Image(name, options, {
+    url: source.url,
+    projection: source.projection,
     ratio: 1,
     crossOrigin: "anonymous",
     imageLoadFunction(imageTile, src) {
       const params = new URL(src, location.href).searchParams;
-      const url = options.source.url
-        .replace("{bbox}", params.get("BBOX") ?? "")
-        .replace("{width}", params.get("WIDTH") ?? "")
-        .replace("{height}", params.get("HEIGHT") ?? "");
+      const url = new URL(
+        source.url
+          .replace("{bbox}", params.get("BBOX") ?? "")
+          .replace("{width}", params.get("WIDTH") ?? "")
+          .replace("{height}", params.get("HEIGHT") ?? ""),
+        location.href
+      );
+      renderStyleParams(
+        url.searchParams.get("resource") || null,
+        { filter: params.get("filter"), symbols: params.get("symbols") },
+        url.searchParams
+      );
       const img = imageTile.getImage() as HTMLImageElement;
       const id = getUid(this);
 
@@ -33,7 +50,8 @@ export function createImageLayer(options: ImageLayerOptions) {
         imageQueue.add(
           ({ signal }) =>
             tileLoadFunction({
-              src: url,
+              src: url.href,
+              hmux,
               cache: "no-cache",
               signal,
               sentryMetricOptions: {
@@ -55,5 +73,4 @@ export function createImageLayer(options: ImageLayerOptions) {
       });
     },
   });
-  return createNativeLayerAdapter(new ImageLayer({ source }), options);
 }

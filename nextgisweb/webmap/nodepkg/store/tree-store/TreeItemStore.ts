@@ -17,7 +17,10 @@ import type {
   LayerItemConfig,
   LegendInfo,
 } from "@nextgisweb/webmap/type/api";
-import { restoreSymbols } from "@nextgisweb/webmap/utils/symbolsIntervals";
+import {
+  NO_LAYER_SYMBOLS,
+  updateLegendSymbolSelection,
+} from "@nextgisweb/webmap/utils/symbolsIntervals";
 
 abstract class BaseTreeItemStore {
   id: number;
@@ -270,61 +273,22 @@ export class TreeLayerStore
   setLayerLegendSymbol = (symbolIndex: number, status: boolean) => {
     const layerSymbols = this.legendInfo?.symbols;
     if (layerSymbols) {
-      const symbols: { [symbolIndex: number]: boolean } = {};
-
-      const itemIntervals = this.symbols;
-      if (Array.isArray(itemIntervals)) {
-        const restoredSymbols = restoreSymbols(itemIntervals);
-        for (const layerSymbol of layerSymbols) {
-          symbols[layerSymbol.index] =
-            restoredSymbols[layerSymbol.index] ?? false;
-        }
-      } else if (itemIntervals === "-1") {
-        for (const layerSymbol of layerSymbols) {
-          symbols[layerSymbol.index] = false;
-        }
-      }
-
-      symbols[symbolIndex] = status;
-
-      const renderIndexes: number[] = [];
-      for (const s of layerSymbols) {
-        const render = symbols[s.index] ?? s.render;
-        if (render) {
-          renderIndexes.push(s.index);
-        }
-      }
-      // `-1` - hide layer at all, `null` - use default render without symbols
-      const intervals: LayerSymbols = this._consolidateIntervals(renderIndexes);
+      const intervals = updateLegendSymbolSelection(
+        layerSymbols,
+        this.symbols,
+        symbolIndex,
+        status
+      );
 
       this.setItemSymbols(intervals);
     }
   };
 
   @action
-  setItemSymbols(intervals: string[]) {
-    this.symbols = intervals.length ? intervals : "-1";
+  setItemSymbols(intervals: Exclude<LayerSymbols, null>) {
+    this.symbols = intervals.length ? intervals : NO_LAYER_SYMBOLS;
     this.touch();
   }
-
-  private _consolidateIntervals = (symbols: number[]): string[] => {
-    const sortedSymbols = symbols.slice().sort((a, b) => a - b);
-    const intervals = [];
-    let start = sortedSymbols[0];
-    let end = start;
-
-    for (let i = 1; i <= sortedSymbols.length; i++) {
-      if (sortedSymbols[i] === end + 1) {
-        end = sortedSymbols[i];
-      } else {
-        intervals.push(start === end ? `${start}` : `${start}-${end}`);
-        start = sortedSymbols[i];
-        end = start;
-      }
-    }
-
-    return intervals;
-  };
 }
 
 export class TreeGroupStore

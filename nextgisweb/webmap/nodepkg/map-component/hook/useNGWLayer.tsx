@@ -4,8 +4,10 @@ import type { ReactElement } from "react";
 
 import type { RasterBand } from "@nextgisweb/raster-layer/type/api";
 import { useResourceAttr } from "@nextgisweb/resource/hook/useResourceAttr";
+import type { LayerSymbols } from "@nextgisweb/webmap/compat/type";
 import type {
   LayerDefinition,
+  MvtLayerOptions,
   RasterLayerAdapter,
 } from "@nextgisweb/webmap/layer-adapter";
 import type { MapStore } from "@nextgisweb/webmap/ol/MapStore";
@@ -20,15 +22,22 @@ import { useMapLayer } from "./useMapLayer";
 export type LayerType = ResourceLayerType;
 
 export interface LayerOptions {
+  title?: string;
   style?: StyleLike;
+  symbols?: LayerSymbols;
+  geometryType?: MvtLayerOptions["geometryType"];
 }
 
 export function useNGWLayer({
+  zIndex = 0,
+  opacity,
   mapStore,
   layerType,
   resourceId,
   layerOptions,
 }: {
+  zIndex?: number;
+  opacity?: number;
   mapStore: MapStore;
   layerType: LayerType;
   resourceId: number;
@@ -52,17 +61,16 @@ export function useNGWLayer({
       : undefined;
   const rasterBands = raster ? bands : undefined;
 
-  const layerDefinition = useMemo<LayerDefinition>(
-    () =>
-      prepareResourceLayer(layerType, {
-        resourceId,
-        style: layerOptions?.style,
-        raster: raster
-          ? { dtype: raster.dtype, bands: rasterBands }
-          : undefined,
-      }),
-    [layerType, resourceId, layerOptions?.style, raster, rasterBands]
-  );
+  const { geometryType, title, symbols, style } = layerOptions ?? {};
+  const layerDefinition = useMemo<LayerDefinition>(() => {
+    return prepareResourceLayer(layerType, {
+      style,
+      title,
+      raster: raster ? { dtype: raster.dtype, bands: rasterBands } : undefined,
+      resourceId,
+      geometryType,
+    });
+  }, [style, title, raster, layerType, resourceId, rasterBands, geometryType]);
   const layer: RasterLayerAdapter | null = useMapLayer(
     mapStore,
     layerDefinition
@@ -184,6 +192,23 @@ export function useNGWLayer({
       cancelled = true;
     };
   }, [layerType, resourceId, fetchResourceItems]);
+
+  useEffect(() => {
+    if (!layer) return;
+    layer.setZIndex(zIndex);
+  }, [zIndex, layer]);
+
+  useEffect(() => {
+    if (layer && opacity !== undefined) {
+      layer.setOpacity(opacity / 100);
+    }
+  }, [opacity, layer]);
+
+  useEffect(() => {
+    if (symbols !== undefined) {
+      layer?.setSymbols?.(symbols);
+    }
+  }, [layer, symbols]);
 
   return [layer, control];
 }

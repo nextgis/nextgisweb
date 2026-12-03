@@ -7,15 +7,21 @@ import type {
   GeoJsonLayerDefinition,
   GeoTIFFLayerOptions,
   LayerDefinition,
+  MvtLayerOptions,
   TileLayerDefinition,
 } from "@nextgisweb/webmap/layer-adapter";
 import { DEFAULT_MAP_PROJECTION } from "@nextgisweb/webmap/map-adapter/constant";
-import { renderTileUrl } from "@nextgisweb/webmap/utils/renderRequest";
+import {
+  renderImageUrl,
+  renderTileUrl,
+} from "@nextgisweb/webmap/utils/renderRequest";
 
 export type ResourceLayerType = "geojson" | "geotiff" | "XYZ" | "MVT" | "image";
 
 interface ResourceLayerOptions {
+  geometryType?: MvtLayerOptions["geometryType"];
   resourceId: number;
+  title?: string;
   style?: StyleLike;
   raster?: GeoTIFFLayerOptions["raster"];
 }
@@ -48,7 +54,7 @@ const defaultStyle: Style = {
 
 export function prepareResourceLayer(
   type: ResourceLayerType,
-  { resourceId, style, raster }: ResourceLayerOptions
+  { resourceId, style, raster, ...options }: ResourceLayerOptions
 ): LayerDefinition {
   const name = uniqueId("resource_");
   const geojson = (): GeoJsonLayerDefinition => ({
@@ -75,12 +81,14 @@ export function prepareResourceLayer(
       type: "mvt",
       options: {
         name,
+        title: options.title,
         source: {
           url:
             routeURL("feature_layer.mvt") +
             `?resource=${resourceId}&x={x}&y={y}&z={z}&nd=204`,
         },
         style,
+        geometryType: options.geometryType,
       },
       fallback: geojson(),
     }),
@@ -89,11 +97,7 @@ export function prepareResourceLayer(
       type: "image",
       options: {
         name,
-        source: {
-          url:
-            routeURL("render.image") +
-            `?resource=${resourceId}&extent={bbox}&size={width},{height}&nd=204`,
-        },
+        source: { url: renderImageUrl(resourceId) },
       },
       fallback: tile(),
     }),
