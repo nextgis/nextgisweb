@@ -1,4 +1,4 @@
-# // crater >= 2.3.0.dev1
+# // crater >= 2.3.0.dev2
 
 from pathlib import Path
 
@@ -82,8 +82,18 @@ def on_virtualenv(event):
 
     # Build native MVT encoder from source with a temporary Rust toolchain, which is removed in the
     # same layer. The toolchain version is pinned by rust-toolchain.toml.
+    crates_env = {
+        "RUSTUP_HOME": "/tmp/rustup",
+        "CARGO_HOME": "/tmp/cargo",
+        "PATH": "/tmp/cargo/bin:$PATH",
+    }
+    if crates_mirror := event.image.context.mirrors.get("crates"):
+        crates_env["MATURIN_PEP517_ARGS"] = (
+            f'\'--config source.crates-io.replace-with=\\"mirror\\" --config source.mirror.registry=\\"{crates_mirror}\\"\''
+        )
+    crates_export = "export " + " ".join(f"{k}={v}" for k, v in crates_env.items())
     event.before_install(
-        "export RUSTUP_HOME=/tmp/rustup CARGO_HOME=/tmp/cargo PATH=/tmp/cargo/bin:$PATH",
+        crates_export,
         "rustup set profile minimal",
     )
     event.requirement("$CRATER_ROOT/package/nextgisweb/crate/mvt")
