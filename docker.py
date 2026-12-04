@@ -37,9 +37,9 @@ def on_apt(event):
         "unzip",
     )
 
-    chrome_base_url = "https://storage.googleapis.com/chrome-for-testing-public"
-    chrome_base_url = event.image.context.get_url(chrome_base_url)
-    event.setarg("CHROME_FOR_TESTING_BASE_URL", chrome_base_url)
+    chrome_url = "https://storage.googleapis.com/chrome-for-testing-public"
+    chrome_url = event.image.context.get_url(chrome_url)
+    event.setarg("CHROME_FOR_TESTING_URL", chrome_url)
 
     nextgisweb_package = event.image.context.packages["nextgisweb"]
     chrome_version = nextgisweb_package.settings.get("chrome_version", "stable")
@@ -50,7 +50,7 @@ def on_apt(event):
         "    export NPM_CONFIG_UPDATE_NOTIFIER=false",
         "    export PUPPETEER_CACHE_DIR=$(pwd)",
         "    name=chrome-headless-shell@{}".format(chrome_version),
-        "    path=$(npx --yes @puppeteer/browsers install --format '{{path}}' --base-url $CHROME_FOR_TESTING_BASE_URL $name)",
+        "    path=$(npx --yes --package=@puppeteer/browsers --package=proxy-agent browsers install --format '{{path}}' --base-url $CHROME_FOR_TESTING_URL $name)",
         "    cp -a $(dirname $path) /opt/chrome",
         "    ln -s /opt/chrome/chrome-headless-shell /usr/local/bin/chrome",
         "    rm -rf $(pwd)",
