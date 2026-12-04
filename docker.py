@@ -14,13 +14,14 @@ class Package(PackageBase):
 @AppImage.on_apt.handler
 def on_apt(event):
     event.package(
-        "rustup",
         # uWSGI internal routing support
         "libpcre2-8-0",
         "libpcre2-dev",
         # For msgfmt and development
         "gettext",
     )
+
+    event.add_rustup()
 
     # Chrome for PDF generation
 
@@ -36,12 +37,20 @@ def on_apt(event):
         "unzip",
     )
 
+    chrome_base_url = "https://storage.googleapis.com/chrome-for-testing-public"
+    chrome_base_url = event.image.context.get_url(chrome_base_url)
+    event.setarg("CHROME_FOR_TESTING_BASE_URL", chrome_base_url)
+
+    nextgisweb_package = event.image.context.packages["nextgisweb"]
+    chrome_version = nextgisweb_package.settings.get("chrome_version", "stable")
+
     event.cleanup(
         "( : ",
         "    cd $(mktemp -d)",
         "    export NPM_CONFIG_UPDATE_NOTIFIER=false",
         "    export PUPPETEER_CACHE_DIR=$(pwd)",
-        "    path=$(npx --yes @puppeteer/browsers install --format '{{path}}' chrome-headless-shell@stable)",
+        "    name=chrome-headless-shell@{}".format(chrome_version),
+        "    path=$(npx --yes @puppeteer/browsers install --format '{{path}}' --base-url $CHROME_FOR_TESTING_BASE_URL $name)",
         "    cp -a $(dirname $path) /opt/chrome",
         "    ln -s /opt/chrome/chrome-headless-shell /usr/local/bin/chrome",
         "    rm -rf $(pwd)",
@@ -72,7 +81,7 @@ def on_package_files(event):
 
 @AppImage.on_virtualenv.handler
 def on_virtualenv(event):
-    pip_install = f"{event.path}/bin/pip install --no-cache-dir"
+    pip_install = f"{event.path}/bin/pip install"
     event.before_install(
         f"{pip_install} setuptools packaging",
         f"gdal_numpy_spec=$(cd package/nextgisweb; {event.path}/bin/python setup.py gdal_numpy_spec)",
@@ -82,20 +91,7 @@ def on_virtualenv(event):
 
     # Build native MVT encoder from source with a temporary Rust toolchain, which is removed in the
     # same layer. The toolchain version is pinned by rust-toolchain.toml.
-    crates_env = {
-        "RUSTUP_HOME": "/tmp/rustup",
-        "CARGO_HOME": "/tmp/cargo",
-        "PATH": "/tmp/cargo/bin:$PATH",
-    }
-    if crates_mirror := event.image.context.mirrors.get("crates"):
-        crates_env["MATURIN_PEP517_ARGS"] = (
-            f'\'--config source.crates-io.replace-with=\\"mirror\\" --config source.mirror.registry=\\"{crates_mirror}\\"\''
-        )
-    crates_export = "export " + " ".join(f"{k}={v}" for k, v in crates_env.items())
-    event.before_install(
-        crates_export,
-        "rustup set profile minimal",
-    )
+    event.rust_configure()
     event.requirement("$CRATER_ROOT/package/nextgisweb/crate/mvt")
 
     event.before_install(
@@ -104,7 +100,6 @@ def on_virtualenv(event):
     )
 
     event.after_install(
-        "rm -rf /tmp/rustup /tmp/cargo",
         "ln -s package/nextgisweb/.prettierrc.cjs $CRATER_ROOT/",
         "ln -s package/nextgisweb/eslint.config.ts $CRATER_ROOT/",
     )
