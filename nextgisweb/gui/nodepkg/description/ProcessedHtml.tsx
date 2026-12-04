@@ -88,11 +88,11 @@ export const ProcessedHtml: FC<ProcessedHtmlProps> = ({
             <a
               href={href}
               target={target}
-              onClick={(e) => {
-                if (onLinkClick) {
-                  if (onLinkClick(e)) {
-                    e.preventDefault();
-                  }
+              onClickCapture={(e) => {
+                e.stopPropagation();
+
+                if (onLinkClick?.(e)) {
+                  e.preventDefault();
                 }
               }}
             >
