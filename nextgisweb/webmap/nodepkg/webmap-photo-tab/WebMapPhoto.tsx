@@ -1,7 +1,8 @@
 import { observer } from "mobx-react-lite";
-import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 
 import { ActionToolbar } from "@nextgisweb/gui/action-toolbar";
+import { getPhotoKey } from "@nextgisweb/webmap/photo/PhotoLayerStore";
 import type {
   Photo,
   PhotoLayerStore,
@@ -9,13 +10,10 @@ import type {
 
 import { useDisplayContext } from "../display/context";
 import { PhotoPanel } from "../photo/PhotoPanel";
-import { getPhotoKey } from "../photo/util/getPhotoKey";
 
 import { registry } from "./registry";
 
 import "./WebMapPhoto.less";
-
-const plugins = registry.queryAll();
 
 export interface WebMapPhotoProps {
   store: PhotoLayerStore;
@@ -24,7 +22,7 @@ export interface WebMapPhotoProps {
 export const WebMapPhoto = observer(({ store }: WebMapPhotoProps) => {
   const { layerId } = store;
   const { display } = useDisplayContext();
-  const programmaticExtent = useRef<number[]>(undefined);
+  const plugins = registry.queryAll();
 
   const [selectedKey, setSelectedKey] = useState<string>();
 
@@ -47,7 +45,6 @@ export const WebMapPhoto = observer(({ store }: WebMapPhotoProps) => {
       .then(({ geom }) => {
         if (cancelled) return;
         display.map.panToGeom(geom);
-        programmaticExtent.current = display.map.getExtent();
       })
       .catch(() => {});
     return () => {
@@ -62,15 +59,16 @@ export const WebMapPhoto = observer(({ store }: WebMapPhotoProps) => {
     <div className="ngw-webmap-photo">
       <ActionToolbar
         size="small"
-        actions={plugins.map(({ key, component: Tool }) => (
-          <Suspense key={key}>
-            <Tool
-              store={store}
-              display={display}
-              programmaticExtent={programmaticExtent}
-            />
-          </Suspense>
-        ))}
+        style={{ paddingInline: 8 }}
+        actions={plugins.map(({ key, component: Tool }) => ({
+          key,
+          type: "component",
+          content: (
+            <Suspense>
+              <Tool store={store} display={display} />
+            </Suspense>
+          ),
+        }))}
       />
       <PhotoPanel
         store={store}

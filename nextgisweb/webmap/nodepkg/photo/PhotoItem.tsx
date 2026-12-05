@@ -1,7 +1,6 @@
 import classNames from "classnames";
-import { useCallback, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
-import { AttachmentPreviewGroup } from "@nextgisweb/feature-attachment/image-thumbnail/component/AttachmentPreviewGroup";
 import { Image } from "@nextgisweb/gui/antd";
 import { ErrorIcon } from "@nextgisweb/gui/icon";
 import { route } from "@nextgisweb/pyramid/api";
@@ -21,8 +20,7 @@ export interface PhotoItemProps {
   photo: Photo;
   selected: boolean;
   onSelect: () => void;
-  previewOpen: boolean;
-  onPreviewOpenChange: (open: boolean) => void;
+  onOpenPreview: () => void;
 }
 
 export function PhotoItem({
@@ -30,88 +28,63 @@ export function PhotoItem({
   photo,
   selected,
   onSelect,
-  previewOpen,
-  onPreviewOpenChange,
+  onOpenPreview,
 }: PhotoItemProps) {
   const { featureId, attachment } = photo;
-  const [status, setStatus] = useState<"loading" | "loaded" | "error">(
-    "loading"
-  );
+  const [failedSrc, setFailedSrc] = useState<string>();
 
-  const { src, previewSrc } = useMemo(() => {
-    const imageRoute = route("feature_attachment.image", {
-      id: layerId,
-      fid: featureId,
-      aid: attachment.id,
-    });
-    return {
-      src: imageRoute.url({
+  const src = useMemo(
+    () =>
+      route("feature_attachment.image", {
+        id: layerId,
+        fid: featureId,
+        aid: attachment.id,
+      }).url({
         query: { size: `${PHOTO_SIZE}x${PHOTO_SIZE}` },
       }),
-      previewSrc: imageRoute.url(),
-    };
-  }, [layerId, featureId, attachment.id]);
-
-  const attachments = useMemo(
-    () => [{ ...attachment, description: attachment.name }],
-    [attachment]
-  );
-
-  const handleOpenChange = useCallback(
-    (open: boolean) => {
-      if (open) return;
-      onPreviewOpenChange(open);
-    },
-    [onPreviewOpenChange]
+    [layerId, featureId, attachment.id]
   );
 
   return (
     <div
       className={classNames("ngw-webmap-photo-item", { selected })}
-      onClick={(event) => {
-        if (!event.currentTarget.contains(event.target as Node)) return;
-        onSelect();
-      }}
+      onClick={onSelect}
     >
-      {status !== "loaded" && (
+      {failedSrc === src ? (
         <div className="placeholder">
-          {status === "error" ? <ErrorIcon /> : <PhotoIcon />}
+          <ErrorIcon />
         </div>
+      ) : (
+        <Image
+          src={src}
+          alt={attachment.name}
+          title={attachment.description}
+          width="100%"
+          height="100%"
+          loading="lazy"
+          draggable={false}
+          preview={false}
+          style={{ objectFit: "contain", color: "transparent" }}
+          placeholder={
+            <div className="placeholder">
+              <PhotoIcon />
+            </div>
+          }
+          onError={() => setFailedSrc(src)}
+        />
       )}
-      {status !== "error" && (
-        <AttachmentPreviewGroup
-          attachments={attachments}
-          resourceId={layerId}
-          featureId={featureId}
-          open={previewOpen}
-          onOpenChange={handleOpenChange}
-        >
-          <Image
-            src={src}
-            alt={attachment.name}
-            title={attachment.description}
-            loading="lazy"
-            draggable={false}
-            preview={{ src: previewSrc }}
-            onLoad={() => setStatus("loaded")}
-            onError={() => setStatus("error")}
-          />
-        </AttachmentPreviewGroup>
-      )}
-      {status === "loaded" && (
-        <button
-          type="button"
-          className="open"
-          title={msgOpen}
-          aria-label={msgOpen}
-          onClick={(event) => {
-            event.stopPropagation();
-            onPreviewOpenChange(true);
-          }}
-        >
-          <OpenIcon />
-        </button>
-      )}
+      <button
+        type="button"
+        className="open"
+        title={msgOpen}
+        aria-label={msgOpen}
+        onClick={(event) => {
+          event.stopPropagation();
+          onOpenPreview();
+        }}
+      >
+        <OpenIcon />
+      </button>
     </div>
   );
 }
