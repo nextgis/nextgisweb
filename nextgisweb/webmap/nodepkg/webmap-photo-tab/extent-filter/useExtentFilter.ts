@@ -1,9 +1,10 @@
-import { equals as extentEquals } from "ol/extent";
+import type { Extent } from "ol/extent";
 import WKT from "ol/format/WKT";
-import { fromExtent } from "ol/geom/Polygon";
-import { useCallback, useEffect, useRef, useState } from "react";
+import type Geometry from "ol/geom/Geometry";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { fetchFeaturesItems } from "@nextgisweb/feature-layer/feature-grid/api/fetchFeatures";
+import { route } from "@nextgisweb/pyramid/api";
+import { useAbortController } from "@nextgisweb/pyramid/hook";
 import type { Display } from "@nextgisweb/webmap/display";
 import type { PhotoLayerStore } from "@nextgisweb/webmap/photo/PhotoLayerStore";
 
@@ -14,104 +15,102 @@ const wkt = new WKT();
 interface UseExtentFilterOptions {
   store: PhotoLayerStore;
   display: Display;
-  programmaticExtent: { current: number[] | undefined };
   onError: () => void;
 }
 
 export function useExtentFilter({
   store,
   display,
-  programmaticExtent,
   onError,
 }: UseExtentFilterOptions) {
   const { layerId } = store;
-  const [status, setStatus] = useState<ExtentFilterStatus>("off");
-  const [featureIds, setFeatureIds] = useState<Set<number>>();
-  const intersects = useRef<string>(undefined);
-  const controller = useRef<AbortController>(undefined);
-  const enabled = status !== "off";
+  const { map } = display;
 
-  const queryFeatureIds = useCallback(
-    async (geom: string) => {
-      controller.current?.abort();
-      const ctrl = new AbortController();
-      controller.current = ctrl;
-      try {
-        const features = await fetchFeaturesItems({
-          resourceId: layerId,
-          intersects: geom,
-          fields: [],
-          extensions: [],
-          signal: ctrl.signal,
-        });
-        if (ctrl.signal.aborted) return undefined;
-        return new Set(features.map((f) => f.id));
-      } catch (err) {
-        if (ctrl.signal.aborted) return undefined;
-        throw err;
-      } finally {
-        if (controller.current === ctrl) controller.current = undefined;
-      }
-    },
-    [layerId]
-  );
+  const srs = map.displaySrsId;
+  const [enabled, setEnabled] = useState(false);
+  const [extent, setExtent] = useState<Extent>();
+  const [geometries, setGeometries] = useState<Map<number, Geometry>>();
+
+  const { abort, makeSignal } = useAbortController();
+
+  const status: ExtentFilterStatus = enabled
+    ? geometries === undefined
+      ? "loading"
+      : "on"
+    : "off";
+
+  const featureIds = useMemo(() => {
+    if (!enabled || !extent || !geometries) return undefined;
+    const ids = new Set<number>();
+    for (const [id, geometry] of geometries) {
+      if (geometry.intersectsExtent(extent)) ids.add(id);
+    }
+    return ids;
+  }, [enabled, extent, geometries]);
 
   const clear = useCallback(() => {
-    controller.current?.abort();
-    intersects.current = undefined;
-    setFeatureIds(undefined);
-    setStatus("off");
-  }, []);
-
-  useEffect(() => () => controller.current?.abort(), []);
+    abort();
+    setEnabled(false);
+    setExtent(undefined);
+  }, [abort]);
 
   useEffect(() => {
     if (!enabled) return;
-    return display.map.adapter.subscribeMoveEnd(() => {
-      const kept = programmaticExtent.current;
-      if (kept && extentEquals(kept, display.map.getExtent())) return;
-      clear();
-    });
-  }, [display, enabled, clear, programmaticExtent]);
+    return map.adapter.subscribeMoveEnd(() => setExtent(map.getExtent()));
+  }, [map, enabled]);
+
+  const loadGeometries = useCallback(async () => {
+    abort();
+    const signal = makeSignal();
+
+    try {
+      const features = await route(
+        "feature_layer.feature.collection",
+        layerId
+      ).get<{ id: number; geom: string | null }[]>({
+        query: {
+          geom: true,
+          geom_format: "wkt",
+          fields: [],
+          extensions: [],
+          srs,
+        },
+        signal,
+      });
+      if (signal.aborted) return;
+
+      const next = new Map<number, Geometry>();
+      for (const { id, geom } of features) {
+        if (geom) next.set(id, wkt.readGeometry(geom));
+      }
+      setExtent(map.getExtent());
+      setGeometries(next);
+    } catch {
+      if (!signal.aborted) {
+        onError();
+        clear();
+      }
+    }
+  }, [abort, clear, layerId, makeSignal, map, onError, srs]);
 
   useEffect(
     () =>
       store.subscribeFeatureUpdate(() => {
-        const geom = intersects.current;
-        if (geom === undefined) return;
-        queryFeatureIds(geom)
-          .then((ids) => {
-            if (!ids) return;
-            setFeatureIds(ids);
-            setStatus("on");
-          })
-          .catch(() => {});
+        setGeometries(undefined);
+        if (enabled) loadGeometries();
       }),
-    [store, queryFeatureIds]
+    [enabled, loadGeometries, store]
   );
-
-  const apply = async () => {
-    const geom = wkt.writeGeometry(fromExtent(display.map.getExtent()));
-    intersects.current = geom;
-    setStatus("loading");
-    try {
-      const ids = await queryFeatureIds(geom);
-      if (!ids) return;
-      setFeatureIds(ids);
-      setStatus("on");
-    } catch {
-      onError();
-      clear();
-    }
-  };
 
   const toggle = () => {
     if (enabled) {
       clear();
     } else {
-      apply();
+      setExtent(map.getExtent());
+      setEnabled(true);
+      if (geometries === undefined) loadGeometries();
     }
   };
 
-  return { status, featureIds, toggle, clear };
+  return { status, featureIds, toggle };
 }

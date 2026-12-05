@@ -1,5 +1,5 @@
 import { observer } from "mobx-react-lite";
-import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 
 import { ActionToolbar } from "@nextgisweb/gui/action-toolbar";
 import type {
@@ -24,7 +24,6 @@ export interface WebMapPhotoProps {
 export const WebMapPhoto = observer(({ store }: WebMapPhotoProps) => {
   const { layerId } = store;
   const { display } = useDisplayContext();
-  const programmaticExtent = useRef<number[]>(undefined);
 
   const [selectedKey, setSelectedKey] = useState<string>();
 
@@ -47,7 +46,6 @@ export const WebMapPhoto = observer(({ store }: WebMapPhotoProps) => {
       .then(({ geom }) => {
         if (cancelled) return;
         display.map.panToGeom(geom);
-        programmaticExtent.current = display.map.getExtent();
       })
       .catch(() => {});
     return () => {
@@ -62,15 +60,15 @@ export const WebMapPhoto = observer(({ store }: WebMapPhotoProps) => {
     <div className="ngw-webmap-photo">
       <ActionToolbar
         size="small"
-        actions={plugins.map(({ key, component: Tool }) => (
-          <Suspense key={key}>
-            <Tool
-              store={store}
-              display={display}
-              programmaticExtent={programmaticExtent}
-            />
-          </Suspense>
-        ))}
+        actions={plugins.map(({ key, component: Tool }) => ({
+          key,
+          type: "component",
+          content: (
+            <Suspense>
+              <Tool store={store} display={display} />
+            </Suspense>
+          ),
+        }))}
       />
       <PhotoPanel
         store={store}

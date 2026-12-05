@@ -8,7 +8,6 @@ import type { PhotoLayerStore } from "@nextgisweb/webmap/photo/PhotoLayerStore";
 export interface PhotoToolPluginProps {
   store: PhotoLayerStore;
   display: Display;
-  programmaticExtent: { current: number[] | undefined };
 }
 
 export interface PhotoToolPlugin {
