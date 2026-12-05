@@ -1,6 +1,7 @@
 # // crater >= 2.3.0.dev2
 
 from pathlib import Path
+from textwrap import dedent, indent
 
 from ngwdocker import PackageBase
 from ngwdocker.base import AppImage
@@ -13,15 +14,20 @@ class Package(PackageBase):
 
 @AppImage.on_apt.handler
 def on_apt(event):
+    event.add_rustup()
+
     event.package(
         # uWSGI internal routing support
         "libpcre2-8-0",
         "libpcre2-dev",
         # For msgfmt and development
         "gettext",
+        # For Chrome installation
+        "jq",
+        "unzip",
     )
 
-    event.add_rustup()
+    event.pop()
 
     # Chrome for PDF generation
 
@@ -34,28 +40,31 @@ def on_apt(event):
         "libxdamage1",
         "libxfixes3",
         "libxrandr2",
-        "unzip",
     )
 
-    chrome_url = "https://storage.googleapis.com/chrome-for-testing-public"
-    chrome_url = event.image.context.get_url(chrome_url)
-    event.setarg("CHROME_FOR_TESTING_URL", chrome_url)
+    cft_url = "https://storage.googleapis.com/chrome-for-testing-public"
+    cft_api = "https://googlechromelabs.github.io/chrome-for-testing"
+    event.setarg("CHROME_FOR_TESTING_URL", event.image.context.get_url(cft_url))
+    event.setarg("CHROME_FOR_TESTING_API", event.image.context.get_url(cft_api))
 
     nextgisweb_package = event.image.context.packages["nextgisweb"]
     chrome_version = nextgisweb_package.settings.get("chrome_version", "stable")
+    event.setarg("CHROME_FOR_TESTING_VERSION", chrome_version)
 
-    event.cleanup(
-        "( : ",
-        "    cd $(mktemp -d)",
-        "    export NPM_CONFIG_UPDATE_NOTIFIER=false",
-        "    export PUPPETEER_CACHE_DIR=$(pwd)",
-        "    name=chrome-headless-shell@{}".format(chrome_version),
-        "    path=$(npx --yes --package=@puppeteer/browsers --package=proxy-agent browsers install --format '{{path}}' --base-url $CHROME_FOR_TESTING_URL $name)",
-        "    cp -a $(dirname $path) /opt/chrome",
-        "    ln -s /opt/chrome/chrome-headless-shell /usr/local/bin/chrome",
-        "    rm -rf $(pwd)",
-        ")",
-    )
+    ctf_sript = dedent(r"""
+        set -euxo pipefail
+        version=${CHROME_FOR_TESTING_VERSION}
+        if [ "$version" = stable ]; then version=$(curl -fsSL "${CHROME_FOR_TESTING_API%/}/last-known-good-versions.json" | jq -er '.channels.Stable.version')
+        elif printf '%s\n' "$version" | grep -Eq '^[0-9]+$'; then version=$(curl -fsSL "${CHROME_FOR_TESTING_API%/}/latest-versions-per-milestone.json" | jq -er --arg v "$version" '.milestones[$v].version')
+        elif ! printf '%s\n' "$version" | grep -Eq '^[0-9]+(\.[0-9]+){3}$'; then echo "Invalid Chrome version: $version" >&2; exit 1; fi
+        tmp=$(mktemp -d); trap "rm -rf $tmp" EXIT
+        curl -fsSL "${CHROME_FOR_TESTING_URL%/}/${version}/linux64/chrome-headless-shell-linux64.zip" -o "$tmp/chrome.zip"
+        unzip -q "$tmp/chrome.zip" -d "$tmp"
+        mkdir -p /opt/chrome
+        cp -a "$tmp/chrome-headless-shell-linux64/." /opt/chrome/
+        ln -sfn /opt/chrome/chrome-headless-shell /usr/local/bin/chrome
+    """).strip()
+    event.command("( : ", *indent(ctf_sript, "    ").splitlines(), ")")
 
     # Enable pnpm, which will be downloaded later
     event.cleanup("corepack enable pnpm")
