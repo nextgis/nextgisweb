@@ -1,7 +1,7 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import classNames from "classnames";
 import { observer } from "mobx-react-lite";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { CSSProperties } from "react";
 
 import { CentralLoading } from "@nextgisweb/gui/component";
@@ -28,7 +28,7 @@ export interface PhotoPanelProps {
 }
 
 const STRIP_GAP = 8;
-const SCROLLBAR_RESERVE = 24;
+const VERTICAL_INSET = 18;
 
 const placeholders = {
   empty: {
@@ -51,22 +51,42 @@ export const PhotoPanel = observer(
   }: PhotoPanelProps) => {
     const { error, layerId, visiblePhotos } = store;
 
+    const photoSlots = useMemo(() => {
+      const byFeature = new Map<number, Photo[]>();
+      for (const photo of visiblePhotos ?? []) {
+        const photos = byFeature.get(photo.featureId);
+        if (photos) photos.push(photo);
+        else byFeature.set(photo.featureId, [photo]);
+      }
+      return Array.from(byFeature.values()).flatMap((photos) =>
+        photos.map((photo, index) => ({ photo, index, count: photos.length }))
+      );
+    }, [visiblePhotos]);
+
     const [strip, setStrip] = useState<HTMLDivElement | null>(null);
     useWheelHorizontalScroll(strip);
-    const edges = useScrollEdges(strip, visiblePhotos);
-    const itemSize = Math.max(0, useContentHeight(strip) - SCROLLBAR_RESERVE);
+    const groupHeight = Math.max(0, useContentHeight(strip) - VERTICAL_INSET);
+    const groupHeader = VERTICAL_INSET + STRIP_GAP;
+    const itemSize = Math.max(0, groupHeight - groupHeader - STRIP_GAP);
+    const slotStep = itemSize + STRIP_GAP;
+    const groupInsets = 2 * STRIP_GAP;
 
     const virtualizer = useVirtualizer({
       horizontal: true,
-      count: visiblePhotos?.length ?? 0,
+      count: photoSlots.length,
       getScrollElement: () => strip,
-      estimateSize: () => itemSize,
-      getItemKey: (index) => getPhotoKey(visiblePhotos![index]),
+      estimateSize: (slot) => {
+        const { index, count } = photoSlots[slot];
+        return index === count - 1 ? itemSize + groupInsets : itemSize;
+      },
+      getItemKey: (index) => getPhotoKey(photoSlots[index].photo),
       gap: STRIP_GAP,
       paddingStart: STRIP_GAP,
       paddingEnd: STRIP_GAP,
       overscan: 3,
     });
+    const trackWidth = virtualizer.getTotalSize();
+    const edges = useScrollEdges(strip, trackWidth);
 
     useEffect(() => {
       virtualizer.measure();
@@ -85,6 +105,8 @@ export const PhotoPanel = observer(
         ? placeholders.empty
         : undefined;
 
+    const virtualItems = virtualizer.getVirtualItems();
+
     return (
       <div
         className={classNames("ngw-webmap-photo-panel", className, {
@@ -94,7 +116,9 @@ export const PhotoPanel = observer(
         style={
           {
             ...style,
-            "--scrollbar-reserve": `${SCROLLBAR_RESERVE}px`,
+            "--scrollbar-reserve": `${VERTICAL_INSET}px`,
+            "--group-padding": `${STRIP_GAP}px`,
+            "--group-header": `${groupHeader}px`,
           } as CSSProperties
         }
       >
@@ -109,18 +133,38 @@ export const PhotoPanel = observer(
           </div>
         ) : (
           <div ref={setStrip} className="strip">
-            <div
-              className="track"
-              style={{ width: virtualizer.getTotalSize() }}
-            >
-              {virtualizer.getVirtualItems().map((v) => {
-                const p = visiblePhotos[v.index];
+            <div className="track" style={{ width: trackWidth }}>
+              {virtualItems.map((item, position) => {
+                const { photo, index, count } = photoSlots[item.index];
+                if (position !== 0 && index !== 0) return null;
+                return (
+                  <div
+                    key={photo.featureId}
+                    className="group"
+                    style={{
+                      left: item.start - index * slotStep,
+                      width: count * slotStep - STRIP_GAP + groupInsets,
+                      height: groupHeight,
+                    }}
+                  >
+                    <div className="group-label" title={photo.featureLabel}>
+                      {photo.featureLabel}
+                    </div>
+                  </div>
+                );
+              })}
+              {virtualItems.map((v) => {
+                const p = photoSlots[v.index].photo;
                 const key = v.key as string;
                 return (
                   <div
                     key={key}
                     className="cell"
-                    style={{ left: v.start, width: v.size, height: v.size }}
+                    style={{
+                      left: v.start + STRIP_GAP,
+                      width: itemSize,
+                      height: itemSize,
+                    }}
                   >
                     <PhotoItem
                       layerId={layerId}

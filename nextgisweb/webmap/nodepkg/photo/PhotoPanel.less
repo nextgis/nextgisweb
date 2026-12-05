@@ -15,9 +15,29 @@
       position: relative;
       height: 100%;
 
-      > .cell {
+      > .group {
         position: absolute;
         inset-block-start: 0;
+        box-shadow: inset 0 0 0 1px var(--divider-color);
+        border-radius: 12px;
+        overflow: hidden;
+
+        > .group-label {
+          position: absolute;
+          inset-block-start: 0;
+          inset-inline: var(--group-padding);
+          overflow: hidden;
+          color: #000;
+          font-size: 14px;
+          line-height: var(--group-header);
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+      }
+
+      > .cell {
+        position: absolute;
+        inset-block-start: var(--group-header);
 
         > .ngw-webmap-photo-item {
           width: 100%;

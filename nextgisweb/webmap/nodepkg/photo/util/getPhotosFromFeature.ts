@@ -8,7 +8,8 @@ export function getPhotosFromFeature(feature: FeatureItem): Photo[] {
     | FeatureAttachment[]
     | null;
   if (!attachments) return [];
+  const featureLabel = feature.label || `#${feature.id}`;
   return attachments
     .filter((attachment) => attachment.is_image)
-    .map((attachment) => ({ featureId: feature.id, attachment }));
+    .map((attachment) => ({ featureId: feature.id, featureLabel, attachment }));
 }

@@ -7,8 +7,16 @@ import { ServerResponseError } from "@nextgisweb/pyramid/api/error";
 
 import { getPhotosFromFeature } from "./util/getPhotosFromFeature";
 
+const photoQuery = {
+  geom: false,
+  fields: [],
+  label: true,
+  extensions: ["attachment"],
+};
+
 export interface Photo {
   featureId: number;
+  featureLabel: string;
   attachment: FeatureAttachment;
 }
 
@@ -79,7 +87,7 @@ export class PhotoLayerStore {
         "feature_layer.feature.collection",
         this.layerId
       ).get<FeatureItem[]>({
-        query: { geom: false, fields: [], extensions: ["attachment"] },
+        query: photoQuery,
         signal,
       });
       if (signal.aborted) return;
@@ -119,7 +127,7 @@ export class PhotoLayerStore {
         id: this.layerId,
         fid: featureId,
       }).get<FeatureItem>({
-        query: { geom: false, fields: [], extensions: ["attachment"] },
+        query: photoQuery,
         signal,
       });
       if (signal.aborted) return;
