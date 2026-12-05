@@ -5,8 +5,6 @@ import type { FeatureItem } from "@nextgisweb/feature-layer/type";
 import { route } from "@nextgisweb/pyramid/api";
 import { ServerResponseError } from "@nextgisweb/pyramid/api/error";
 
-import { getPhotosFromFeature } from "./util/getPhotosFromFeature";
-
 const photoQuery = {
   geom: false,
   fields: [],
@@ -18,6 +16,21 @@ export interface Photo {
   featureId: number;
   featureLabel: string;
   attachment: FeatureAttachment;
+}
+
+export function getPhotoKey(photo: Photo) {
+  return `${photo.featureId}:${photo.attachment.id}`;
+}
+
+function getPhotosFromFeature(feature: FeatureItem): Photo[] {
+  const attachments = feature.extensions.attachment as
+    | FeatureAttachment[]
+    | null;
+  if (!attachments) return [];
+  const featureLabel = feature.label || `#${feature.id}`;
+  return attachments
+    .filter((attachment) => attachment.is_image)
+    .map((attachment) => ({ featureId: feature.id, featureLabel, attachment }));
 }
 
 export type PhotoTransform = (photos: Photo[]) => Photo[];

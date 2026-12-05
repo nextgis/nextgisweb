@@ -7,17 +7,18 @@ import type { CSSProperties } from "react";
 import { getAttachmentKey } from "@nextgisweb/feature-attachment/attachment-editor/util/getAttachmentKey";
 import { AttachmentPreviewGroup } from "@nextgisweb/feature-attachment/image-thumbnail/component/AttachmentPreviewGroup";
 import { getFeatureImage } from "@nextgisweb/feature-attachment/image-thumbnail/util/getFeatureImage";
+import { Typography } from "@nextgisweb/gui/antd";
 import { CentralLoading } from "@nextgisweb/gui/component";
 import { useEventListener } from "@nextgisweb/gui/hook";
 import { ErrorIcon } from "@nextgisweb/gui/icon";
 import { gettext } from "@nextgisweb/pyramid/i18n";
 
 import { PhotoItem } from "./PhotoItem";
+import { getPhotoKey } from "./PhotoLayerStore";
 import type { Photo, PhotoLayerStore } from "./PhotoLayerStore";
 import { useContentHeight } from "./hook/useContentHeight";
 import { useScrollEdges } from "./hook/useScrollEdges";
 import { useWheelHorizontalScroll } from "./hook/useWheelHorizontalScroll";
-import { getPhotoKey } from "./util/getPhotoKey";
 
 import PhotoIcon from "@nextgisweb/icon/material/photo";
 
@@ -183,9 +184,13 @@ export const PhotoPanel = observer(
                       height: groupHeight,
                     }}
                   >
-                    <div className="group-label" title={photo.featureLabel}>
+                    <Typography.Text
+                      className="group-label"
+                      ellipsis
+                      title={photo.featureLabel}
+                    >
                       {photo.featureLabel}
-                    </div>
+                    </Typography.Text>
                   </div>
                 );
               })}

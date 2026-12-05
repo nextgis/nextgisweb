@@ -31,9 +31,7 @@ export function PhotoItem({
   onOpenPreview,
 }: PhotoItemProps) {
   const { featureId, attachment } = photo;
-  const [status, setStatus] = useState<"loading" | "loaded" | "error">(
-    "loading"
-  );
+  const [failedSrc, setFailedSrc] = useState<string>();
 
   const src = useMemo(
     () =>
@@ -52,37 +50,41 @@ export function PhotoItem({
       className={classNames("ngw-webmap-photo-item", { selected })}
       onClick={onSelect}
     >
-      {status !== "loaded" && (
+      {failedSrc === src ? (
         <div className="placeholder">
-          {status === "error" ? <ErrorIcon /> : <PhotoIcon />}
+          <ErrorIcon />
         </div>
-      )}
-      {status !== "error" && (
+      ) : (
         <Image
           src={src}
           alt={attachment.name}
           title={attachment.description}
+          width="100%"
+          height="100%"
           loading="lazy"
           draggable={false}
           preview={false}
-          onLoad={() => setStatus("loaded")}
-          onError={() => setStatus("error")}
+          style={{ objectFit: "contain", color: "transparent" }}
+          placeholder={
+            <div className="placeholder">
+              <PhotoIcon />
+            </div>
+          }
+          onError={() => setFailedSrc(src)}
         />
       )}
-      {status === "loaded" && (
-        <button
-          type="button"
-          className="open"
-          title={msgOpen}
-          aria-label={msgOpen}
-          onClick={(event) => {
-            event.stopPropagation();
-            onOpenPreview();
-          }}
-        >
-          <OpenIcon />
-        </button>
-      )}
+      <button
+        type="button"
+        className="open"
+        title={msgOpen}
+        aria-label={msgOpen}
+        onClick={(event) => {
+          event.stopPropagation();
+          onOpenPreview();
+        }}
+      >
+        <OpenIcon />
+      </button>
     </div>
   );
 }

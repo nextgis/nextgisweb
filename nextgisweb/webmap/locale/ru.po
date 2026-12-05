@@ -193,7 +193,7 @@ msgstr "Ресурс"
 
 #: nodepkg/items-widget/ItemsWidget.tsx:45
 #: nodepkg/layer-opacity-slider/LayerOpacitySlider.tsx:8
-#: nodepkg/map-component/control/OpacityControl.tsx:8
+#: nodepkg/map-component/control/OpacityControl.tsx:9
 msgid "Opacity"
 msgstr "Непрозрачность"
 
@@ -825,7 +825,6 @@ msgid "Select panels"
 msgstr "Выберите панели"
 
 #: nodepkg/panel/share/SharePanel.tsx:120
-#: nodepkg/webmap-photo-tab/sort/SortTool.tsx:23
 msgid "None"
 msgstr "Нет"
 
@@ -910,15 +909,15 @@ msgstr "Google Street View"
 msgid "Yandex Panorama"
 msgstr "Яндекс Панорама"
 
-#: nodepkg/photo/PhotoItem.tsx:17
+#: nodepkg/photo/PhotoItem.tsx:16
 msgid "Open"
 msgstr "Открыть"
 
-#: nodepkg/photo/PhotoPanel.tsx:36
+#: nodepkg/photo/PhotoPanel.tsx:39
 msgid "No photos to display"
 msgstr "Нет фотографий для отображения"
 
-#: nodepkg/photo/PhotoPanel.tsx:40
+#: nodepkg/photo/PhotoPanel.tsx:43
 msgid "Failed to load photos"
 msgstr "Не удалось загрузить фотографии"
 
@@ -1385,22 +1384,6 @@ msgstr "Оставить видимые"
 #: nodepkg/webmap-photo-tab/extent-filter/ExtentFilterTool.tsx:18
 msgid "Failed to filter photos by map extent"
 msgstr "Не удалось отфильтровать фотографии по охвату карты"
-
-#: nodepkg/webmap-photo-tab/sort/SortTool.tsx:19
-msgid "Sort"
-msgstr "Сортировка"
-
-#: nodepkg/webmap-photo-tab/sort/SortTool.tsx:20
-msgid "Failed to sort photos by location"
-msgstr "Не удалось отсортировать фотографии по местоположению"
-
-#: nodepkg/webmap-photo-tab/sort/SortTool.tsx:24
-msgid "West to east"
-msgstr "С запада на восток"
-
-#: nodepkg/webmap-photo-tab/sort/SortTool.tsx:25
-msgid "North to south"
-msgstr "С севера на юг"
 
 #: nodepkg/webmap-tabs/WebMapTabs.tsx:16
 msgid "Loading"

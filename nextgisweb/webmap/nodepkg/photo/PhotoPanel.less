@@ -26,12 +26,7 @@
           position: absolute;
           inset-block-start: 0;
           inset-inline: var(--group-padding);
-          overflow: hidden;
-          color: #000;
-          font-size: 14px;
           line-height: var(--group-header);
-          text-overflow: ellipsis;
-          white-space: nowrap;
         }
       }
 
@@ -116,11 +111,6 @@
     content: "";
   }
 
-  .ant-image-cover,
-  .ant-image-mask {
-    display: none;
-  }
-
   > .open {
     display: flex;
     position: absolute;
@@ -149,6 +139,10 @@
     opacity: 1;
   }
 
+  &:has(.placeholder) > .open {
+    display: none;
+  }
+
   .placeholder {
     display: flex;
     position: absolute;
@@ -159,20 +153,6 @@
     > svg.icon {
       color: var(--icon-color);
       font-size: 32px;
-    }
-  }
-
-  .ant-image {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-
-    > .ant-image-img {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-      color: transparent;
     }
   }
 
