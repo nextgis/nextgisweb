@@ -4,7 +4,11 @@ import { observer } from "mobx-react-lite";
 import { useEffect, useMemo, useState } from "react";
 import type { CSSProperties } from "react";
 
+import { getAttachmentKey } from "@nextgisweb/feature-attachment/attachment-editor/util/getAttachmentKey";
+import { AttachmentPreviewGroup } from "@nextgisweb/feature-attachment/image-thumbnail/component/AttachmentPreviewGroup";
+import { getFeatureImage } from "@nextgisweb/feature-attachment/image-thumbnail/util/getFeatureImage";
 import { CentralLoading } from "@nextgisweb/gui/component";
+import { useEventListener } from "@nextgisweb/gui/hook";
 import { ErrorIcon } from "@nextgisweb/gui/icon";
 import { gettext } from "@nextgisweb/pyramid/i18n";
 
@@ -93,6 +97,38 @@ export const PhotoPanel = observer(
     }, [virtualizer, itemSize]);
 
     const [previewKey, setPreviewKey] = useState<string>();
+    const [previewOpen, setPreviewOpen] = useState(false);
+    const previewPhoto = useMemo(() => {
+      if (previewKey === undefined) return;
+      return visiblePhotos?.find(
+        ({ attachment }) => getAttachmentKey(attachment) === previewKey
+      );
+    }, [visiblePhotos, previewKey]);
+    const hasPreview = previewPhoto !== undefined;
+    const preview = useMemo(() => {
+      if (!hasPreview) return;
+      return {
+        attachments: photoSlots.map(({ photo: { attachment } }) => ({
+          ...attachment,
+          description: attachment.name,
+        })),
+        items: photoSlots.map(({ photo }) => ({
+          src: getFeatureImage({ ...photo, resourceId: layerId }).url,
+          alt: photo.attachment.name,
+        })),
+      };
+    }, [hasPreview, layerId, photoSlots]);
+
+    useEffect(() => {
+      if (!hasPreview) setPreviewOpen(false);
+    }, [hasPreview]);
+
+    useEventListener("keydown", (event) => {
+      const { key } = event;
+      if (previewOpen && (key === "ArrowLeft" || key === "ArrowRight")) {
+        event.preventDefault();
+      }
+    });
 
     useEffect(() => {
       store.activate();
@@ -171,16 +207,33 @@ export const PhotoPanel = observer(
                       photo={p}
                       selected={key === selectedKey}
                       onSelect={() => onSelectPhoto(p)}
-                      previewOpen={previewKey === key}
-                      onPreviewOpenChange={(open) =>
-                        setPreviewKey(open ? key : undefined)
-                      }
+                      onOpenPreview={() => {
+                        setPreviewKey(getAttachmentKey(p.attachment));
+                        setPreviewOpen(true);
+                      }}
                     />
                   </div>
                 );
               })}
             </div>
           </div>
+        )}
+        {preview && previewPhoto && (
+          <AttachmentPreviewGroup
+            {...preview}
+            resourceId={layerId}
+            featureId={previewPhoto.featureId}
+            panoramas={false}
+            open={previewOpen}
+            attachmentKey={previewKey}
+            onAttachmentChange={setPreviewKey}
+            onOpenChange={(open) => {
+              setPreviewOpen(open);
+              if (!open && getPhotoKey(previewPhoto) !== selectedKey) {
+                onSelectPhoto(previewPhoto);
+              }
+            }}
+          />
         )}
       </div>
     );

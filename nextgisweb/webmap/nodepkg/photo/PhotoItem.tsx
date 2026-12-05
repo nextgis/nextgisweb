@@ -1,7 +1,6 @@
 import classNames from "classnames";
-import { useCallback, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
-import { AttachmentPreviewGroup } from "@nextgisweb/feature-attachment/image-thumbnail/component/AttachmentPreviewGroup";
 import { Image } from "@nextgisweb/gui/antd";
 import { ErrorIcon } from "@nextgisweb/gui/icon";
 import { route } from "@nextgisweb/pyramid/api";
@@ -21,8 +20,7 @@ export interface PhotoItemProps {
   photo: Photo;
   selected: boolean;
   onSelect: () => void;
-  previewOpen: boolean;
-  onPreviewOpenChange: (open: boolean) => void;
+  onOpenPreview: () => void;
 }
 
 export function PhotoItem({
@@ -30,48 +28,29 @@ export function PhotoItem({
   photo,
   selected,
   onSelect,
-  previewOpen,
-  onPreviewOpenChange,
+  onOpenPreview,
 }: PhotoItemProps) {
   const { featureId, attachment } = photo;
   const [status, setStatus] = useState<"loading" | "loaded" | "error">(
     "loading"
   );
 
-  const { src, previewSrc } = useMemo(() => {
-    const imageRoute = route("feature_attachment.image", {
-      id: layerId,
-      fid: featureId,
-      aid: attachment.id,
-    });
-    return {
-      src: imageRoute.url({
+  const src = useMemo(
+    () =>
+      route("feature_attachment.image", {
+        id: layerId,
+        fid: featureId,
+        aid: attachment.id,
+      }).url({
         query: { size: `${PHOTO_SIZE}x${PHOTO_SIZE}` },
       }),
-      previewSrc: imageRoute.url(),
-    };
-  }, [layerId, featureId, attachment.id]);
-
-  const attachments = useMemo(
-    () => [{ ...attachment, description: attachment.name }],
-    [attachment]
-  );
-
-  const handleOpenChange = useCallback(
-    (open: boolean) => {
-      if (open) return;
-      onPreviewOpenChange(open);
-    },
-    [onPreviewOpenChange]
+    [layerId, featureId, attachment.id]
   );
 
   return (
     <div
       className={classNames("ngw-webmap-photo-item", { selected })}
-      onClick={(event) => {
-        if (!event.currentTarget.contains(event.target as Node)) return;
-        onSelect();
-      }}
+      onClick={onSelect}
     >
       {status !== "loaded" && (
         <div className="placeholder">
@@ -79,24 +58,16 @@ export function PhotoItem({
         </div>
       )}
       {status !== "error" && (
-        <AttachmentPreviewGroup
-          attachments={attachments}
-          resourceId={layerId}
-          featureId={featureId}
-          open={previewOpen}
-          onOpenChange={handleOpenChange}
-        >
-          <Image
-            src={src}
-            alt={attachment.name}
-            title={attachment.description}
-            loading="lazy"
-            draggable={false}
-            preview={{ src: previewSrc }}
-            onLoad={() => setStatus("loaded")}
-            onError={() => setStatus("error")}
-          />
-        </AttachmentPreviewGroup>
+        <Image
+          src={src}
+          alt={attachment.name}
+          title={attachment.description}
+          loading="lazy"
+          draggable={false}
+          preview={false}
+          onLoad={() => setStatus("loaded")}
+          onError={() => setStatus("error")}
+        />
       )}
       {status === "loaded" && (
         <button
@@ -106,7 +77,7 @@ export function PhotoItem({
           aria-label={msgOpen}
           onClick={(event) => {
             event.stopPropagation();
-            onPreviewOpenChange(true);
+            onOpenPreview();
           }}
         >
           <OpenIcon />
