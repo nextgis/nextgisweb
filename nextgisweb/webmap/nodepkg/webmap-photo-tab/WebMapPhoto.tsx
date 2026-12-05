@@ -15,8 +15,6 @@ import { registry } from "./registry";
 
 import "./WebMapPhoto.less";
 
-const plugins = registry.queryAll();
-
 export interface WebMapPhotoProps {
   store: PhotoLayerStore;
 }
@@ -24,6 +22,7 @@ export interface WebMapPhotoProps {
 export const WebMapPhoto = observer(({ store }: WebMapPhotoProps) => {
   const { layerId } = store;
   const { display } = useDisplayContext();
+  const plugins = registry.queryAll();
 
   const [selectedKey, setSelectedKey] = useState<string>();
 
