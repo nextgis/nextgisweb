@@ -1,4 +1,3 @@
-from collections import defaultdict
 from pathlib import Path
 from shutil import which
 from subprocess import check_call
@@ -606,9 +605,10 @@ def preload_display_config(obj: WebMap):
     (
         DBSession.query(WebMap)
         .options(
-            orm.selectinload(WebMap.root_item).selectinload(
-                WebMapItem.children, recursion_depth=-1
-            ),
+            orm.selectinload(WebMap.root_item)
+            .selectinload(WebMapItem.children, recursion_depth=-1)
+            .selectinload(WebMapItem.style)
+            .selectinload(Resource.parent, recursion_depth=-1),
             orm.selectinload(WebMap.parent, recursion_depth=-1),
         )
         .filter(WebMap.id == obj.id)
@@ -626,18 +626,6 @@ def preload_display_config(obj: WebMap):
 
     collect(obj.root_item)
 
-    if layer_items:
-        (
-            DBSession.query(WebMapItem)
-            .options(
-                orm.selectinload(WebMapItem.style).selectinload(
-                    Resource.parent, recursion_depth=-1
-                )
-            )
-            .filter(WebMapItem.id.in_([item.id for item in layer_items]))
-            .all()
-        )
-
     styles = [item.style for item in layer_items if item.style is not None]
 
     nodes = {}
@@ -647,14 +635,10 @@ def preload_display_config(obj: WebMap):
             nodes[node.id] = node
             node = node.parent
 
-    ids_by_cls = defaultdict(list)
-    for node_id, node in nodes.items():
-        if node_id != obj.id:
-            ids_by_cls[node.cls].append(node_id)
-
-    for cls, ids in ids_by_cls.items():
-        polymorphic = orm.with_polymorphic(Resource, [resource_registry[cls]])
-        DBSession.query(polymorphic).filter(polymorphic.id.in_(ids)).all()
+    resource_ids = [node_id for node_id in nodes if node_id != obj.id]
+    if resource_ids:
+        polymorphic = orm.with_polymorphic(Resource, "*")
+        DBSession.query(polymorphic).filter(polymorphic.id.in_(resource_ids)).all()
 
     DBSession.query(Resource).options(orm.joinedload(Resource.acl)).filter(
         Resource.id.in_(list(nodes))
