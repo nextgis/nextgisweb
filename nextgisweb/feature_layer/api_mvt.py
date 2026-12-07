@@ -48,11 +48,12 @@ def mvt(
     tile_bbox = merc.tile_extent((z, x, y))
     minx, miny, maxx, maxy = tile_bbox
 
+    world_minx, world_miny, world_maxx, world_maxy = merc.tile_extent((0, 0, 0))
     bbox = (
-        minx - (maxx - minx) * padding,
-        miny - (maxy - miny) * padding,
-        maxx + (maxx - minx) * padding,
-        maxy + (maxy - miny) * padding,
+        max(minx - (maxx - minx) * padding, world_minx),
+        max(miny - (maxy - miny) * padding, world_miny),
+        min(maxx + (maxx - minx) * padding, world_maxx),
+        min(maxy + (maxy - miny) * padding, world_maxy),
     )
     bbox = Geometry.from_shape(box(*bbox), srid=merc.id)
 
