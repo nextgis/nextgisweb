@@ -25,6 +25,7 @@ import { gettext } from "@nextgisweb/pyramid/i18n";
 
 import type AttributeEditorStore from "./AttributeEditorStore";
 import { JsonAttributeInput } from "./JsonAttributeInput";
+import { StringAttributeInput } from "./StringAttributeInput";
 import type { NgwAttributeValue } from "./type";
 
 import BackspaceIcon from "@nextgisweb/icon/material/backspace";
@@ -52,6 +53,7 @@ export const AttributeEditorFields = observer(
       setValues,
     } = store;
 
+    const resourceId = store._parentStore?.resourceId;
     const form = Form.useForm()[0];
 
     const setNullForField = useCallback(
@@ -150,6 +152,16 @@ export const AttributeEditorFields = observer(
               disabled={saving}
             />
           );
+        } else if (field.datatype === "STRING" && resourceId !== undefined) {
+          formItem = (
+            <StringAttributeInput
+              resourceId={resourceId}
+              keyname={field.keyname}
+              placeholder={placeholder}
+              disabled={saving}
+              style={style}
+            />
+          );
         } else {
           formItem = getNgwTypeAliases({ placeholder })[field.datatype];
         }
@@ -180,7 +192,14 @@ export const AttributeEditorFields = observer(
         }
       }
       return fieldFormWidgets;
-    }, [fields, attributes, saving, getNgwTypeAliases, setNullForField]);
+    }, [
+      fields,
+      attributes,
+      saving,
+      getNgwTypeAliases,
+      setNullForField,
+      resourceId,
+    ]);
 
     if (!isReady) {
       return <LoadingWrapper />;
