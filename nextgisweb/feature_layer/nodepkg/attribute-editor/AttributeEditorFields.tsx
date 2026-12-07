@@ -25,6 +25,7 @@ import { gettext } from "@nextgisweb/pyramid/i18n";
 
 import type AttributeEditorStore from "./AttributeEditorStore";
 import { JsonAttributeInput } from "./JsonAttributeInput";
+import { StringAttributeInput } from "./StringAttributeInput";
 import type { NgwAttributeValue } from "./type";
 
 import BackspaceIcon from "@nextgisweb/icon/material/backspace";
@@ -52,6 +53,7 @@ export const AttributeEditorFields = observer(
       setValues,
     } = store;
 
+    const resourceId = store._parentStore?.resourceId;
     const form = Form.useForm()[0];
 
     const setNullForField = useCallback(
@@ -97,8 +99,12 @@ export const AttributeEditorFields = observer(
     const getNgwTypeAliases = useCallback(
       ({
         placeholder,
+        resourceId,
+        keyname,
       }: {
         placeholder?: string;
+        resourceId?: number;
+        keyname: string;
       }): Record<FeatureLayerFieldDatatype, ReactElement> => {
         const common = {
           placeholder,
@@ -121,7 +127,16 @@ export const AttributeEditorFields = observer(
           DATE: <DatePicker {...dpProps} />,
           REAL: <InputNumber {...inputProps} />,
           BIGINT: <InputBigInteger {...inputProps} />,
-          STRING: <Input {...inputProps} />,
+          STRING:
+            resourceId !== undefined ? (
+              <StringAttributeInput
+                {...inputProps}
+                resourceId={resourceId}
+                keyname={keyname}
+              />
+            ) : (
+              <Input {...inputProps} />
+            ),
           INTEGER: <InputInteger {...inputProps} />,
           DATETIME: <DateTimePicker {...dpProps} />,
           BOOLEAN: <BooleanInput {...inputProps} />,
@@ -151,7 +166,11 @@ export const AttributeEditorFields = observer(
             />
           );
         } else {
-          formItem = getNgwTypeAliases({ placeholder })[field.datatype];
+          formItem = getNgwTypeAliases({
+            placeholder,
+            resourceId,
+            keyname: field.keyname,
+          })[field.datatype];
         }
         if (formItem) {
           const props: FormField = {
@@ -180,7 +199,14 @@ export const AttributeEditorFields = observer(
         }
       }
       return fieldFormWidgets;
-    }, [fields, attributes, saving, getNgwTypeAliases, setNullForField]);
+    }, [
+      fields,
+      attributes,
+      saving,
+      getNgwTypeAliases,
+      setNullForField,
+      resourceId,
+    ]);
 
     if (!isReady) {
       return <LoadingWrapper />;
