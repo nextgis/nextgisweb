@@ -1,3 +1,6 @@
+from collections import defaultdict
+from collections.abc import Generator
+from contextlib import contextmanager
 from pathlib import Path
 from shutil import which
 from subprocess import check_call
@@ -7,6 +10,7 @@ from typing import TYPE_CHECKING, Annotated, Any, ForwardRef, Literal, TypeAlias
 import shapely.wkb
 from msgspec import UNSET, Meta, Struct, UnsetType, ValidationError, field
 from msgspec.structs import replace
+from sqlalchemy import orm
 
 from nextgisweb.env import DBSession, gettextf
 from nextgisweb.lib.apitype.util import EmptyObject
@@ -23,11 +27,12 @@ from nextgisweb.pyramid.tomb import Configurator, HTTPNotFound, Request, Respons
 from nextgisweb.render import IRenderableScaleRange
 from nextgisweb.render.legend import ILegendSymbols
 from nextgisweb.render.util import scale_range_intersection
-from nextgisweb.resource import DataScope, ResourceFactory, ResourceRef, ResourceScope
+from nextgisweb.resource import DataScope, Resource, ResourceFactory, ResourceRef, ResourceScope
+from nextgisweb.resource.model import resource_registry
 
 from .adapter import ImageAdapter, WebMapAdapter
 from .component import WebMapComponent
-from .model import ExtentWSEN, LegendSymbolsEnum, WebMap, WebMapAnnotation, WebMapScope
+from .model import ExtentWSEN, LegendSymbolsEnum, WebMap, WebMapAnnotation, WebMapItem, WebMapScope
 from .option import WebMapOption
 from .plugin import WebmapGroupPlugin, WebmapLayerPlugin, WebmapPlugin
 
@@ -593,189 +598,265 @@ def _extent_wsen_from_attrs(obj, prefix) -> ExtentWSEN | None:
     return ExtentWSEN(*parts) if None not in parts else None
 
 
+@contextmanager
+def _display_config_preload(obj: WebMap) -> Generator[None]:
+    """Batch-load webmap items, layer styles, resource ancestors and ACLs.
+
+    Styles and their ancestors are preloaded with their concrete resource
+    classes. ACLs are loaded in batches, while resource owners are resolved
+    using the session's identity map whenever possible.
+    """
+
+    # SQLAlchemy's identity map uses weak references, so retain references to
+    # loaded objects to prevent them from being garbage-collected prematurely.
+    refs = list[object]()
+
+    qtag = _display_config_preload.__name__
+
+    opt_style = orm.selectinload(
+        WebMapItem.children,
+        recursion_depth=-1,
+    ).joinedload(WebMapItem.style)
+
+    opt_parent = opt_style.selectinload(
+        Resource.parent,
+        recursion_depth=-1,
+    )
+
+    root_item = (
+        DBSession.query(WebMapItem)
+        .options(
+            opt_style.load_only(Resource.cls, Resource.parent_id),
+            opt_parent.load_only(Resource.cls, Resource.parent_id),
+        )
+        .filter(WebMapItem.id == obj.root_item_id)
+        .prefix_with(f"/* {qtag} webmap items */")
+        .one()
+    )
+
+    refs.append(root_item)  # For consistency, root_item is already referenced.
+
+    ids_by_cls = defaultdict[str, set[int]](set)
+
+    def collect_resource(res: Resource | None) -> None:
+        if res is None:
+            return
+        ids = ids_by_cls[res.cls]
+        if res.id not in ids:
+            ids.add(res.id)
+            collect_resource(res.parent)
+
+    def collect_item(item: WebMapItem) -> None:
+        if item.item_type == "layer":
+            collect_resource(item.style)
+        else:
+            for child in item.children:
+                collect_item(child)
+
+    collect_item(root_item)
+
+    for cls, ids in ids_by_cls.items():
+        cls_model = resource_registry[cls]
+        refs.extend(
+            DBSession.query(cls_model)
+            .options(
+                orm.selectinload(cls_model.acl),
+                orm.immediateload(cls_model.owner_user),
+            )
+            .filter(cls_model.id.in_(ids))
+            .prefix_with(f"/* {qtag} {cls} */")
+        )
+
+    yield
+
+    del refs  # Explicitly mark the end of the required reference lifetime.
+
+
 def display_config(obj, request: Request) -> DisplayConfig:
     """Generate webmap display widget configuration
 
     :returns: Webmap widget display configuration"""
     request.resource_permission(ResourceScope.read)
 
-    # Map level plugins
-    plugin = dict()
-    for p_cls in WebmapPlugin.registry:
-        if p_mid_data := p_cls.is_supported(obj):
-            p_mid, p_payload = p_mid_data
-            plugin[p_mid] = p_payload
+    with _display_config_preload(obj):
+        plugin = dict()  # Map level plugins
+        for p_cls in WebmapPlugin.registry:
+            if p_mid_data := p_cls.is_supported(obj):
+                p_mid, p_payload = p_mid_data
+                plugin[p_mid] = p_payload
 
-    ls_webmap = (
-        request.env.component(WebMapComponent).effective_legend_symbols() + obj.legend_symbols
-    )
-
-    def _legend(layer, style):
-        ls_layer = ls_webmap + obj.legend_symbols + layer.legend_symbols
-        result = dict(visible=ls_layer)
-        if ls_layer in (LegendSymbolsEnum.EXPAND, LegendSymbolsEnum.COLLAPSE):
-            result["has_legend"] = ILegendSymbols.providedBy(style)
-
-        return result
-
-    mid = MidConfig(adapter=set(), plugin=set())
-    checked_items: set[int] = set()
-    expanded_items: set[int] = set()
-
-    group_plugin = dict()
-    for pcls in WebmapGroupPlugin.registry:
-        p_payload = pcls.get_payload(webmap=obj, user=request.user)
-        if p_payload is not None:
-            assert isinstance(p_payload, dict)
-            group_plugin[pcls.entry] = p_payload
-    mid.plugin.update(group_plugin.keys())
-
-    def traverse(item):
-        data = dict(
-            id=item.id,
-            key=item.id,
-            type=item.item_type,
-            label=item.display_name,
-            title=item.display_name,
+        ls_webmap = (
+            request.env.component(WebMapComponent).effective_legend_symbols() + obj.legend_symbols
         )
 
-        if item.item_type == "layer":
-            style = item.style
+        def _legend(layer, style):
+            ls_layer = ls_webmap + obj.legend_symbols + layer.legend_symbols
+            result = dict(visible=ls_layer)
+            if ls_layer in (LegendSymbolsEnum.EXPAND, LegendSymbolsEnum.COLLAPSE):
+                result["has_legend"] = ILegendSymbols.providedBy(style)
 
-            if not style.has_permission(DataScope.read, request.user):
-                # Skip webmap item if there are no necessary permissions, so it
-                # won't be shown in the tree.
-                return None
+            return result
 
-            layer = style.parent if style.cls.endswith("_style") else style
+        mid = MidConfig(adapter=set(), plugin=set())
+        checked_items: set[int] = set()
+        expanded_items: set[int] = set()
 
-            layer_enabled = bool(item.layer_enabled)
-            if layer_enabled:
-                checked_items.add(item.id)
+        group_plugin = dict()
+        for pcls in WebmapGroupPlugin.registry:
+            p_payload = pcls.get_payload(webmap=obj, user=request.user)
+            if p_payload is not None:
+                assert isinstance(p_payload, dict)
+                group_plugin[pcls.entry] = p_payload
+        mid.plugin.update(group_plugin.keys())
 
-            scale_range = item.scale_range()
-            if IRenderableScaleRange.providedBy(style):
-                scale_range = scale_range_intersection(scale_range, style.scale_range())
-
-            legend_info = _legend(item, style)
-
-            # Main element parameters
-            data.update(
-                layerId=layer.id,
-                styleId=style.id,
-                visibility=layer_enabled,
-                identifiable=item.layer_identifiable,
-                filterable=IFilterableFeatureLayer.providedBy(layer),
-                opacity=item.layer_opacity,
-                minScaleDenom=scale_range[0],
-                maxScaleDenom=scale_range[1],
-                drawOrderPosition=item.draw_order_position,
-                legendInfo=legend_info,
+        def traverse(item):
+            data = dict(
+                id=item.id,
+                key=item.id,
+                type=item.item_type,
+                label=item.display_name,
+                title=item.display_name,
             )
 
-            identification_mode = None
-            if not item.layer_identifiable:
-                pass
-            elif isinstance(layer, FeatureLayerMixin):
-                identification_mode = "feature_layer"
-            elif layer.cls == "raster_layer":
-                identification_mode = "raster_layer"
+            if item.item_type == "layer":
+                style = item.style
 
-            data.update(
-                identification=dict(
-                    mode=identification_mode,
-                    resource=ResourceRef(id=layer.id),
-                )
-                if identification_mode is not None
-                else None
-            )
+                if not style.has_permission(DataScope.read, request.user):
+                    # Skip webmap item if there are no necessary permissions, so it
+                    # won't be shown in the tree.
+                    return None
 
-            data["adapter"] = WebMapAdapter.registry.get(item.layer_adapter, ImageAdapter).entry
-            mid.adapter.add(data["adapter"])
+                layer = style.parent if style.cls.endswith("_style") else style
 
-            plugin = dict()
-            for pcls in WebmapLayerPlugin.registry:
-                p_payload = pcls.get_payload(
-                    webmap=obj,
-                    layer=layer,
-                    style=style,
-                    user=request.user,
-                )
-                if p_payload is not None:
-                    assert isinstance(p_payload, dict)
-                    plugin[pcls.entry] = p_payload
+                layer_enabled = bool(item.layer_enabled)
+                if layer_enabled:
+                    checked_items.add(item.id)
 
-            data.update(plugin=plugin)
-            mid.plugin.update(plugin.keys())
+                scale_range = item.scale_range()
+                if IRenderableScaleRange.providedBy(style):
+                    scale_range = scale_range_intersection(scale_range, style.scale_range())
 
-        elif item.item_type in ("root", "group"):
-            expanded = item.group_expanded
-            exclusive = item.group_exclusive
-            if expanded:
-                expanded_items.add(item.id)
+                legend_info = _legend(item, style)
 
-            # Recursively run all elements excluding those with no permissions
-            data.update(
-                expanded=expanded,
-                exclusive=exclusive,
-                children=list(filter(None, map(traverse, item.children))),
-            )
-
-            # Hide empty groups
-            if (item.item_type in "group") and not data["children"]:
-                return None
-
-            if item.item_type == "group":
+                # Main element parameters
                 data.update(
-                    visibility=bool(item.group_enabled),
-                    plugin=group_plugin,
+                    layerId=layer.id,
+                    styleId=style.id,
+                    visibility=layer_enabled,
+                    identifiable=item.layer_identifiable,
+                    filterable=IFilterableFeatureLayer.providedBy(layer),
+                    opacity=item.layer_opacity,
+                    minScaleDenom=scale_range[0],
+                    maxScaleDenom=scale_range[1],
+                    drawOrderPosition=item.draw_order_position,
+                    legendInfo=legend_info,
                 )
 
-        return data
+                identification_mode = None
+                if not item.layer_identifiable:
+                    pass
+                elif isinstance(layer, FeatureLayerMixin):
+                    identification_mode = "feature_layer"
+                elif layer.cls == "raster_layer":
+                    identification_mode = "raster_layer"
 
-    initial_extent = _extent_wsen_from_attrs(obj, prefix="extent_")
-    if initial_extent is None:
-        initial_extent = ExtentWSEN(-180, -90, 180, 90)
-    constraining_extent = _extent_wsen_from_attrs(obj, prefix="extent_const_")
-    root_item = cast(RootItemConfig, traverse(obj.root_item))
-    permissions = obj.permissions(request.user)
+                data.update(
+                    identification=dict(
+                        mode=identification_mode,
+                        resource=ResourceRef(id=layer.id),
+                    )
+                    if identification_mode is not None
+                    else None
+                )
 
-    options = dict()
-    for k, v in WebMapOption.registry.items():
-        if obj.options is not None and k in obj.options:
-            options[k] = obj.options[k]
-        else:
-            options[k] = v.default()
+                data["adapter"] = WebMapAdapter.registry.get(
+                    item.layer_adapter, ImageAdapter
+                ).entry
+                mid.adapter.add(data["adapter"])
 
-    return DisplayConfig(
-        webmapId=obj.id,
-        webmapTitle=obj.display_name if obj.title is None else obj.title,
-        webmapPlugin=plugin,
-        initialExtent=initial_extent,
-        constrainingExtent=constraining_extent,
-        rootItem=root_item,
-        checkedItems=checked_items,
-        expandedItems=expanded_items,
-        mid=mid,
-        annotations=AnnotationsConfig(
-            enabled=obj.annotation_enabled
-            and request.env.component(WebMapComponent).options["annotation"],
-            default=obj.annotation_default,
-            scope=AnnotationsPermissions(
-                read=WebMapScope.annotation_read in permissions,
-                write=WebMapScope.annotation_write in permissions,
-                manage=WebMapScope.annotation_manage in permissions,
+                plugin = dict()
+                for pcls in WebmapLayerPlugin.registry:
+                    p_payload = pcls.get_payload(
+                        webmap=obj,
+                        layer=layer,
+                        style=style,
+                        user=request.user,
+                    )
+                    if p_payload is not None:
+                        assert isinstance(p_payload, dict)
+                        plugin[pcls.entry] = p_payload
+
+                data.update(plugin=plugin)
+                mid.plugin.update(plugin.keys())
+
+            elif item.item_type in ("root", "group"):
+                expanded = item.group_expanded
+                exclusive = item.group_exclusive
+                if expanded:
+                    expanded_items.add(item.id)
+
+                # Recursively run all elements excluding those with no permissions
+                data.update(
+                    expanded=expanded,
+                    exclusive=exclusive,
+                    children=list(filter(None, map(traverse, item.children))),
+                )
+
+                # Hide empty groups
+                if (item.item_type in "group") and not data["children"]:
+                    return None
+
+                if item.item_type == "group":
+                    data.update(
+                        visibility=bool(item.group_enabled),
+                        plugin=group_plugin,
+                    )
+
+            return data
+
+        initial_extent = _extent_wsen_from_attrs(obj, prefix="extent_")
+        if initial_extent is None:
+            initial_extent = ExtentWSEN(-180, -90, 180, 90)
+        constraining_extent = _extent_wsen_from_attrs(obj, prefix="extent_const_")
+        root_item = cast(RootItemConfig, traverse(obj.root_item))
+        permissions = obj.permissions(request.user)
+
+        options = dict()
+        for k, v in WebMapOption.registry.items():
+            if obj.options is not None and k in obj.options:
+                options[k] = obj.options[k]
+            else:
+                options[k] = v.default()
+
+        return DisplayConfig(
+            webmapId=obj.id,
+            webmapTitle=obj.display_name if obj.title is None else obj.title,
+            webmapPlugin=plugin,
+            initialExtent=initial_extent,
+            constrainingExtent=constraining_extent,
+            rootItem=root_item,
+            checkedItems=checked_items,
+            expandedItems=expanded_items,
+            mid=mid,
+            annotations=AnnotationsConfig(
+                enabled=obj.annotation_enabled
+                and request.env.component(WebMapComponent).options["annotation"],
+                default=obj.annotation_default,
+                scope=AnnotationsPermissions(
+                    read=WebMapScope.annotation_read in permissions,
+                    write=WebMapScope.annotation_write in permissions,
+                    manage=WebMapScope.annotation_manage in permissions,
+                ),
             ),
-        ),
-        webmapDescription=obj.description,
-        webmapEditable=obj.editable,
-        webmapLegendVisible=obj.legend_symbols,
-        drawOrderEnabled=obj.draw_order_enabled,
-        measureSrsId=obj.measure_srs_id,
-        bookmarkLayerId=obj.bookmark_resource_id,
-        printMaxSize=request.env.component(WebMapComponent).options["print.max_size"],
-        options=options,
-    )
+            webmapDescription=obj.description,
+            webmapEditable=obj.editable,
+            webmapLegendVisible=obj.legend_symbols,
+            drawOrderEnabled=obj.draw_order_enabled,
+            measureSrsId=obj.measure_srs_id,
+            bookmarkLayerId=obj.bookmark_resource_id,
+            printMaxSize=request.env.component(WebMapComponent).options["print.max_size"],
+            options=options,
+        )
 
 
 def setup_pyramid(comp: WebMapComponent, config: Configurator):
