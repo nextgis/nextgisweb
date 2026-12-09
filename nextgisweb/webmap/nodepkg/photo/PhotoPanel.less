@@ -111,7 +111,11 @@
     content: "";
   }
 
-  > .open {
+  > .preview-trigger {
+    pointer-events: none;
+  }
+
+  > .preview-trigger > .open {
     display: flex;
     position: absolute;
     justify-content: center;
@@ -120,13 +124,15 @@
     z-index: 3;
     clip-path: polygon(0 0, 100% 0, 100% 100%);
     cursor: pointer;
-    inset-block-start: 0;
-    inset-inline-end: 0;
+    box-sizing: border-box;
+    inset-block: 0 auto;
+    inset-inline: auto 0;
     border: none;
     background-color: rgba(0, 0, 0, 0.45);
     padding: 0 0 calc(35% / 3) calc(35% / 3);
     width: 35%;
     height: 35%;
+    pointer-events: auto;
     color: #fff;
     font-size: 18px;
 
@@ -135,11 +141,11 @@
     }
   }
 
-  &:hover > .open {
+  &:hover > .preview-trigger > .open {
     opacity: 1;
   }
 
-  &:has(.placeholder) > .open {
+  &:has(.placeholder) > .preview-trigger > .open {
     display: none;
   }
 

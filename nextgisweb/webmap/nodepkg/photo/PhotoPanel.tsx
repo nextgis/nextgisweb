@@ -4,12 +4,10 @@ import { observer } from "mobx-react-lite";
 import { useEffect, useMemo, useState } from "react";
 import type { CSSProperties } from "react";
 
-import { getAttachmentKey } from "@nextgisweb/feature-attachment/attachment-editor/util/getAttachmentKey";
 import { AttachmentPreviewGroup } from "@nextgisweb/feature-attachment/image-thumbnail/component/AttachmentPreviewGroup";
 import { getFeatureImage } from "@nextgisweb/feature-attachment/image-thumbnail/util/getFeatureImage";
 import { Typography } from "@nextgisweb/gui/antd";
 import { CentralLoading } from "@nextgisweb/gui/component";
-import { useEventListener } from "@nextgisweb/gui/hook";
 import { ErrorIcon } from "@nextgisweb/gui/icon";
 import { gettext } from "@nextgisweb/pyramid/i18n";
 
@@ -56,16 +54,26 @@ export const PhotoPanel = observer(
   }: PhotoPanelProps) => {
     const { error, layerId, visiblePhotos } = store;
 
-    const photoSlots = useMemo(() => {
+    const { byFeature, photoKeys, slotsByKey } = useMemo(() => {
       const byFeature = new Map<number, Photo[]>();
       for (const photo of visiblePhotos ?? []) {
         const photos = byFeature.get(photo.featureId);
         if (photos) photos.push(photo);
         else byFeature.set(photo.featureId, [photo]);
       }
-      return Array.from(byFeature.values()).flatMap((photos) =>
-        photos.map((photo, index) => ({ photo, index, count: photos.length }))
+      const slotsByKey = new Map(
+        Array.from(byFeature.values()).flatMap((photos) =>
+          photos.map((photo, position) => [
+            getPhotoKey(photo),
+            { photo, position, count: photos.length },
+          ])
+        )
       );
+      return {
+        byFeature,
+        photoKeys: Array.from(slotsByKey.keys()),
+        slotsByKey,
+      };
     }, [visiblePhotos]);
 
     const [strip, setStrip] = useState<HTMLDivElement | null>(null);
@@ -78,13 +86,15 @@ export const PhotoPanel = observer(
 
     const virtualizer = useVirtualizer({
       horizontal: true,
-      count: photoSlots.length,
+      count: photoKeys.length,
       getScrollElement: () => strip,
-      estimateSize: (slot) => {
-        const { index, count } = photoSlots[slot];
-        return index === count - 1 ? itemSize + groupInsets : itemSize;
+      estimateSize: (index) => {
+        const slot = slotsByKey.get(photoKeys[index]);
+        return slot && slot.position === slot.count - 1
+          ? itemSize + groupInsets
+          : itemSize;
       },
-      getItemKey: (index) => getPhotoKey(photoSlots[index].photo),
+      getItemKey: (index) => photoKeys[index],
       gap: STRIP_GAP,
       paddingStart: STRIP_GAP,
       paddingEnd: STRIP_GAP,
@@ -97,40 +107,6 @@ export const PhotoPanel = observer(
       virtualizer.measure();
     }, [virtualizer, itemSize]);
 
-    const [previewKey, setPreviewKey] = useState<string>();
-    const [previewOpen, setPreviewOpen] = useState(false);
-    const previewPhoto = useMemo(() => {
-      if (previewKey === undefined) return;
-      return visiblePhotos?.find(
-        ({ attachment }) => getAttachmentKey(attachment) === previewKey
-      );
-    }, [visiblePhotos, previewKey]);
-    const hasPreview = previewPhoto !== undefined;
-    const preview = useMemo(() => {
-      if (!hasPreview) return;
-      return {
-        attachments: photoSlots.map(({ photo: { attachment } }) => ({
-          ...attachment,
-          description: attachment.name,
-        })),
-        items: photoSlots.map(({ photo }) => ({
-          src: getFeatureImage({ ...photo, resourceId: layerId }).url,
-          alt: photo.attachment.name,
-        })),
-      };
-    }, [hasPreview, layerId, photoSlots]);
-
-    useEffect(() => {
-      if (!hasPreview) setPreviewOpen(false);
-    }, [hasPreview]);
-
-    useEventListener("keydown", (event) => {
-      const { key } = event;
-      if (previewOpen && (key === "ArrowLeft" || key === "ArrowRight")) {
-        event.preventDefault();
-      }
-    });
-
     useEffect(() => {
       store.activate();
       return () => store.deactivate();
@@ -142,7 +118,20 @@ export const PhotoPanel = observer(
         ? placeholders.empty
         : undefined;
 
-    const virtualItems = virtualizer.getVirtualItems();
+    const visibleSlots = virtualizer
+      .getVirtualItems()
+      .flatMap(({ key, start }) => {
+        if (typeof key !== "string") return [];
+        const slot = slotsByKey.get(key);
+        return slot ? [{ ...slot, key, start }] : [];
+      });
+    const groups = new Map<number, typeof visibleSlots>();
+    for (const slot of visibleSlots) {
+      const { featureId } = slot.photo;
+      const group = groups.get(featureId);
+      if (group) group.push(slot);
+      else groups.set(featureId, [slot]);
+    }
 
     return (
       <div
@@ -171,15 +160,14 @@ export const PhotoPanel = observer(
         ) : (
           <div ref={setStrip} className="strip">
             <div className="track" style={{ width: trackWidth }}>
-              {virtualItems.map((item, position) => {
-                const { photo, index, count } = photoSlots[item.index];
-                if (position !== 0 && index !== 0) return null;
+              {Array.from(groups, ([featureId, [first]]) => {
+                const { photo, position, count, start } = first;
                 return (
                   <div
-                    key={photo.featureId}
+                    key={featureId}
                     className="group"
                     style={{
-                      left: item.start - index * slotStep,
+                      left: start - position * slotStep,
                       width: count * slotStep - STRIP_GAP + groupInsets,
                       height: groupHeight,
                     }}
@@ -194,51 +182,47 @@ export const PhotoPanel = observer(
                   </div>
                 );
               })}
-              {virtualItems.map((v) => {
-                const p = photoSlots[v.index].photo;
-                const key = v.key as string;
+              {Array.from(groups, ([featureId, slots]) => {
+                const photos = byFeature.get(featureId);
+                if (!photos) return null;
+                const items = photos.map((photo) => ({
+                  src: getFeatureImage({ ...photo, resourceId: layerId }).url,
+                  alt: photo.attachment.name,
+                }));
                 return (
-                  <div
-                    key={key}
-                    className="cell"
-                    style={{
-                      left: v.start + STRIP_GAP,
-                      width: itemSize,
-                      height: itemSize,
-                    }}
+                  <AttachmentPreviewGroup
+                    key={featureId}
+                    resourceId={layerId}
+                    featureId={featureId}
+                    attachments={photos.map(({ attachment }) => ({
+                      ...attachment,
+                      description: attachment.name,
+                    }))}
+                    items={items}
                   >
-                    <PhotoItem
-                      layerId={layerId}
-                      photo={p}
-                      selected={key === selectedKey}
-                      onSelect={() => onSelectPhoto(p)}
-                      onOpenPreview={() => {
-                        setPreviewKey(getAttachmentKey(p.attachment));
-                        setPreviewOpen(true);
-                      }}
-                    />
-                  </div>
+                    {slots.map(({ key, photo, start }) => (
+                      <div
+                        key={key}
+                        className="cell"
+                        style={{
+                          left: start + STRIP_GAP,
+                          width: itemSize,
+                          height: itemSize,
+                        }}
+                      >
+                        <PhotoItem
+                          layerId={layerId}
+                          photo={photo}
+                          selected={key === selectedKey}
+                          onSelect={() => onSelectPhoto(photo)}
+                        />
+                      </div>
+                    ))}
+                  </AttachmentPreviewGroup>
                 );
               })}
             </div>
           </div>
-        )}
-        {preview && previewPhoto && (
-          <AttachmentPreviewGroup
-            {...preview}
-            resourceId={layerId}
-            featureId={previewPhoto.featureId}
-            panoramas={false}
-            open={previewOpen}
-            attachmentKey={previewKey}
-            onAttachmentChange={setPreviewKey}
-            onOpenChange={(open) => {
-              setPreviewOpen(open);
-              if (!open && getPhotoKey(previewPhoto) !== selectedKey) {
-                onSelectPhoto(previewPhoto);
-              }
-            }}
-          />
         )}
       </div>
     );

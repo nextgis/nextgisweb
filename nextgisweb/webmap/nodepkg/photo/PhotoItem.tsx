@@ -1,6 +1,7 @@
 import classNames from "classnames";
-import { useMemo, useState } from "react";
+import { use, useMemo, useState } from "react";
 
+import { AttachmentPreviewContext } from "@nextgisweb/feature-attachment/image-thumbnail/component/AttachmentPreviewGroup";
 import { Image } from "@nextgisweb/gui/antd";
 import { ErrorIcon } from "@nextgisweb/gui/icon";
 import { route } from "@nextgisweb/pyramid/api";
@@ -20,7 +21,6 @@ export interface PhotoItemProps {
   photo: Photo;
   selected: boolean;
   onSelect: () => void;
-  onOpenPreview: () => void;
 }
 
 export function PhotoItem({
@@ -28,26 +28,29 @@ export function PhotoItem({
   photo,
   selected,
   onSelect,
-  onOpenPreview,
 }: PhotoItemProps) {
   const { featureId, attachment } = photo;
   const [failedSrc, setFailedSrc] = useState<string>();
+  const preview = use(AttachmentPreviewContext);
 
-  const src = useMemo(
-    () =>
-      route("feature_attachment.image", {
-        id: layerId,
-        fid: featureId,
-        aid: attachment.id,
-      }).url({
+  const { src, previewSrc } = useMemo(() => {
+    const image = route("feature_attachment.image", {
+      id: layerId,
+      fid: featureId,
+      aid: attachment.id,
+    });
+    return {
+      src: image.url({
         query: { size: `${PHOTO_SIZE}x${PHOTO_SIZE}` },
       }),
-    [layerId, featureId, attachment.id]
-  );
+      previewSrc: image.url(),
+    };
+  }, [layerId, featureId, attachment.id]);
 
   return (
     <div
       className={classNames("ngw-webmap-photo-item", { selected })}
+      title={attachment.description}
       onClick={onSelect}
     >
       {failedSrc === src ? (
@@ -58,12 +61,13 @@ export function PhotoItem({
         <Image
           src={src}
           alt={attachment.name}
-          title={attachment.description}
+          aria-label={msgOpen}
           width="100%"
           height="100%"
           loading="lazy"
           draggable={false}
-          preview={false}
+          preview={{ src: previewSrc, cover: <OpenIcon /> }}
+          classNames={{ root: "preview-trigger", cover: "open" }}
           style={{ objectFit: "contain", color: "transparent" }}
           placeholder={
             <div className="placeholder">
@@ -71,20 +75,12 @@ export function PhotoItem({
             </div>
           }
           onError={() => setFailedSrc(src)}
+          onClick={(event) => {
+            event.stopPropagation();
+            preview?.onThumbnailClick?.(attachment);
+          }}
         />
       )}
-      <button
-        type="button"
-        className="open"
-        title={msgOpen}
-        aria-label={msgOpen}
-        onClick={(event) => {
-          event.stopPropagation();
-          onOpenPreview();
-        }}
-      >
-        <OpenIcon />
-      </button>
     </div>
   );
 }

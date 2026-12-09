@@ -41,11 +41,6 @@ interface AttachmentPreviewGroupProps extends PreviewGroupProps {
   featureId: number | null;
   resourceId: number;
   children?: ReactNode;
-  open?: boolean;
-  onOpenChange?: (open: boolean) => void;
-  attachmentKey?: string;
-  onAttachmentChange?: (key: string) => void;
-  panoramas?: boolean;
 }
 
 const PhotospherePreview = lazy(() => import("../../photosphere-preview"));
@@ -85,18 +80,10 @@ export function AttachmentPreviewGroup({
   resourceId,
   featureId,
   children,
-  open: openProp,
-  onOpenChange,
-  attachmentKey,
-  onAttachmentChange,
-  panoramas = true,
   ...previewGroupProps
 }: AttachmentPreviewGroupProps) {
-  const [innerOpen, setInnerOpen] = useState(false);
-  const open = openProp ?? innerOpen;
-  const [innerKey, setInnerKey] = useState<string>();
-  const currentKey = attachmentKey ?? innerKey;
-  const changeAttachment = onAttachmentChange ?? setInnerKey;
+  const [open, setOpen] = useState(false);
+  const [current, setCurrent] = useState(0);
   const [panoramaStore] = useState(() => new PanoramaStore());
 
   const [panoramaMode, togglePanoramaMode] = useReducer(
@@ -107,31 +94,26 @@ export function AttachmentPreviewGroup({
   const previewImages = useMemo<Attachment[]>(() => {
     return images.map((attachment) => ({
       ...attachment,
-      isPanorama: panoramas && isPanoramaAttachment(attachment),
+      isPanorama: isPanoramaAttachment(attachment),
     }));
-  }, [images, panoramas]);
+  }, [images]);
 
-  const attachmentsByKey = useMemo(
-    () =>
-      new Map(
-        previewImages.map((attachment) => [
-          getAttachmentKey(attachment),
-          attachment,
-        ])
-      ),
+  const indexByKey = useMemo(
+    () => new Map(previewImages.map((a, i) => [getAttachmentKey(a), i])),
     [previewImages]
   );
 
-  const selectAttachment = useCallback(
+  const onThumbnailClick = useCallback(
     (attachment: DataSource) => {
-      const key = getAttachmentKey(attachment);
-      if (attachmentsByKey.has(key)) changeAttachment(key);
+      setCurrent(
+        (current) => indexByKey.get(getAttachmentKey(attachment)) ?? current
+      );
     },
-    [attachmentsByKey, changeAttachment]
+    [indexByKey]
   );
 
   const tourNodes = useMemo<PhotospherePreviewNode[]>(() => {
-    if (!panoramas || typeof featureId !== "number") return [];
+    if (typeof featureId !== "number") return [];
     return previewImages
       .filter(isPanoramaFeatureAttachment)
       .flatMap((attachment) => {
@@ -147,14 +129,12 @@ export function AttachmentPreviewGroup({
           },
         ];
       });
-  }, [previewImages, featureId, resourceId, panoramas]);
+  }, [previewImages, featureId, resourceId]);
 
   const tourViewerRef = useRef<Viewer | null>(null);
   const autorotateShownRef = useRef(false);
 
-  const activeAttachment: Attachment | undefined =
-    (currentKey === undefined ? undefined : attachmentsByKey.get(currentKey)) ??
-    previewImages[0];
+  const activeAttachment: Attachment | undefined = previewImages[current];
   const currentNodeId =
     panoramaMode &&
     activeAttachment &&
@@ -177,7 +157,7 @@ export function AttachmentPreviewGroup({
 
   useEffect(() => {
     if (!open) {
-      setInnerKey(undefined);
+      setCurrent(0);
       setLastPanoramaId(null);
       tourViewerRef.current = null;
       autorotateShownRef.current = false;
@@ -285,12 +265,14 @@ export function AttachmentPreviewGroup({
               onNavigate={
                 isTour
                   ? (targetNodeId) => {
-                      const attachment = previewImages.find(
+                      const index = previewImages.findIndex(
                         (a) =>
                           isPanoramaFeatureAttachment(a) &&
                           panoramaNodeId(a) === targetNodeId
                       );
-                      if (attachment) selectAttachment(attachment);
+                      if (index !== -1) {
+                        setCurrent(index);
+                      }
                     }
                   : undefined
               }
@@ -299,14 +281,9 @@ export function AttachmentPreviewGroup({
         );
       },
 
-      onOpenChange: (value) => {
-        setInnerOpen(value);
-        onOpenChange?.(value);
-      },
+      onOpenChange: setOpen,
     };
   }, [
-    onOpenChange,
-    selectAttachment,
     onDownload,
     panoramaMode,
     previewImages,
@@ -319,26 +296,14 @@ export function AttachmentPreviewGroup({
   const previewProps = useMemo<PreviewProps>(
     () => ({
       ...previewCallbacks,
-      ...(openProp !== undefined ? { open: openProp } : {}),
-      current: activeAttachment ? previewImages.indexOf(activeAttachment) : 0,
-      onChange: (index) => {
-        const attachment = previewImages[index];
-        if (attachment) selectAttachment(attachment);
-      },
+      current,
+      onChange: setCurrent,
     }),
-    [
-      previewCallbacks,
-      openProp,
-      activeAttachment,
-      previewImages,
-      selectAttachment,
-    ]
+    [previewCallbacks, current]
   );
 
   return (
-    <AttachmentPreviewContext
-      value={{ open, onThumbnailClick: selectAttachment }}
-    >
+    <AttachmentPreviewContext value={{ open, onThumbnailClick }}>
       <Image.PreviewGroup
         preview={previewProps}
         classNames={{
