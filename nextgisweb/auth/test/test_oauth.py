@@ -709,7 +709,7 @@ def oauth_user():
 
 @pytest.mark.parametrize("setup_oauth", [{"oauth.server.sync": True}], indirect=True)
 @pytest.mark.usefixtures("ngw_auth_administrator")
-def test_oauth_sync(oauth_user, ngw_webtest_app: WebTestApp):
+def test_oauth_sync_disable(oauth_user, ngw_webtest_app: WebTestApp):
     url = f"/api/component/auth/user/{oauth_user}"
 
     ngw_webtest_app.put(url, json={"disabled": True}, status=422)
@@ -722,6 +722,27 @@ def test_oauth_sync(oauth_user, ngw_webtest_app: WebTestApp):
     ngw_webtest_app.delete(url, status=200)
 
 
+@pytest.fixture
+def group_register():
+    with transaction.manager:
+        group = Group.test_instance(register=True).persist()
+    yield group.id
+
+
+@pytest.mark.parametrize(
+    "setup_oauth",
+    [{"oauth.server.sync": True, "oauth.server.type": "nextgisid"}],
+    indirect=True,
+)
+def test_oauth_sync_register(group_register, ngw_env, server_response_mock):
+    sub = token_hex()
+    udata = {"nextgis_guid": sub, "locale": "en", "username": sub}
+    with server_response_mock("sync", {}, {"items": [udata]}):
+        ngw_env.auth.oauth.sync_users()
+        user = User.filter_by(oauth_subject=sub).one()
+        assert any(g.id == group_register for g in user.member_of)
+
+
 @pytest.mark.parametrize(
     "setup_oauth",
     [{"oauth.server.password": True, "oauth.server.userinfo_endpoint": "http://oauth/me"}],
@@ -730,7 +751,7 @@ def test_oauth_sync(oauth_user, ngw_webtest_app: WebTestApp):
 @pytest.mark.parametrize("user_limit, ok", ((1, False), (2, True)))
 @pytest.mark.usefixtures("disable_users")
 def test_register_limit(
-    user_limit, ok, ngw_env, server_response_mock, ngw_webtest_app: WebTestApp
+    user_limit, ok, ngw_env, server_response_mock, group_register, ngw_webtest_app: WebTestApp
 ):
     access_token = token_urlsafe()
     refresh_token = token_urlsafe()
@@ -765,8 +786,12 @@ def test_register_limit(
         userinfo_mock,
     ):
         with ngw_env.auth.options.override({"user_limit": user_limit}):
-            ngw_webtest_app.post(
+            resp = ngw_webtest_app.post(
                 "/api/component/auth/login",
                 json=creds,
                 status=200 if ok else 422,
             )
+
+            if ok:
+                user = User.filter_by(id=resp.json["id"]).one()
+                assert any(g.id == group_register for g in user.member_of)

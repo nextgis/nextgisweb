@@ -405,6 +405,7 @@ class OAuthHelper:
                         user.disabled = False
                 else:
                     user = User(oauth_subject=sub).persist()
+                    user.member_of = Group.filter_by(register=True).all()
                     if lang in CoreComponent.current().locale_available:
                         user.language = lang
 
