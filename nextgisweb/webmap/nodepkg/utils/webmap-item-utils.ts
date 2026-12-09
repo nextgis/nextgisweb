@@ -156,7 +156,6 @@ export async function styleToWebmapItem({
     "@nextgisweb/webmap/plugin/layer-remove": true,
     "@nextgisweb/webmap/plugin/style-resource-editor": true,
     "@nextgisweb/webmap/plugin/layer-resource-editor": true,
-    "@nextgisweb/webmap/plugin/layer-photo": true,
   };
 
   const parentId = style.parent.id;
@@ -193,6 +192,7 @@ export async function styleToWebmapItem({
     Object.assign(plugin, {
       "@nextgisweb/webmap/plugin/feature-layer": true,
       "@nextgisweb/webmap/plugin/layer-filter": true,
+      "@nextgisweb/webmap/plugin/layer-photo": { has_photos: true },
     });
   }
 
