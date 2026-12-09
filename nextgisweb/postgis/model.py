@@ -385,17 +385,7 @@ class PostgisLayer(FeatureLayerWritableMixin, Resource):
                 if self.geometry_srid == 0:
                     raise ValidationError(gettext("0 is an invalid SRID."))
 
-                if (
-                    self.geometry_srid is not None
-                    and geometry_srid != 0
-                    and self.geometry_srid != geometry_srid
-                ):
-                    raise ValidationError(
-                        gettext("SRID in geometry_columns table does not match specified!")
-                    )
-
-                if self.geometry_srid is None:
-                    self.geometry_srid = geometry_srid
+                self.geometry_srid = geometry_srid
 
                 tab_geom_type = row["type"]
 
@@ -409,15 +399,7 @@ class PostgisLayer(FeatureLayerWritableMixin, Resource):
                 else:
                     if row["coord_dimension"] == 3:
                         tab_geom_type += "Z"
-
-                    if self.geometry_type is None:
-                        self.geometry_type = tab_geom_type
-                    elif tab_geom_type != self.geometry_type:
-                        raise ValidationError(
-                            gettext(
-                                "Geometry type in geometry_columns table does not match specified!"
-                            )
-                        )
+                    self.geometry_type = tab_geom_type
 
             colfound_id = False
             colfound_geom = False

@@ -113,7 +113,7 @@ def db_tx_ctx(engine):
 
 
 @pytest.fixture
-def postgis_layer(creds, db_tx_ctx):
+def postgis_layer_tx(creds, db_tx_ctx):
     with transaction.manager:
         connection = PostgisConnection(**creds).persist()
         layer = PostgisLayer(
@@ -127,14 +127,14 @@ def postgis_layer(creds, db_tx_ctx):
     yield layer.id
 
 
-def test_postgis_tx(postgis_layer, ngw_webtest_app: WebTestApp):
+def test_postgis_tx(postgis_layer_tx, ngw_webtest_app: WebTestApp):
     resp = ngw_webtest_app.post(
         "/api/component/postgis/check",
-        json={"layer": {"id": postgis_layer}},
+        json={"layer": {"id": postgis_layer_tx}},
     )
     assert StatusEnum(resp.json["status"]) is StatusEnum.SUCCESS
 
-    fapi = ngw_webtest_app.with_url(f"/api/resource/{postgis_layer}/feature/")
+    fapi = ngw_webtest_app.with_url(f"/api/resource/{postgis_layer_tx}/feature/")
 
     data = [{"fields": {"fld_sometime_fail": n}} for n in (4, 8, 15)]
     resp = fapi.patch(json=data, status=200)
@@ -149,8 +149,8 @@ def test_postgis_tx(postgis_layer, ngw_webtest_app: WebTestApp):
 
 
 @pytest.mark.parametrize("ok", (True, False))
-def test_postgis_tx_fail(ok, postgis_layer, ngw_webtest_app: WebTestApp, ngw_env):
-    fapi = ngw_webtest_app.with_url(f"/api/resource/{postgis_layer}/feature/")
+def test_postgis_tx_fail(ok, postgis_layer_tx, ngw_webtest_app: WebTestApp, ngw_env):
+    fapi = ngw_webtest_app.with_url(f"/api/resource/{postgis_layer_tx}/feature/")
 
     data = {"extensions": {"description": "description"}}
     with (
@@ -175,10 +175,78 @@ def test_postgis_tx_fail(ok, postgis_layer, ngw_webtest_app: WebTestApp, ngw_env
 
     count = (
         DBSession.query(sa.func.count(FeatureDescription.feature_id))
-        .filter(FeatureDescription.resource_id == postgis_layer)
+        .filter(FeatureDescription.resource_id == postgis_layer_tx)
         .scalar()
     )
     assert count == expected
+
+
+@pytest.fixture
+def db_update_ctx(engine):
+    with db_ctx(
+        engine,
+        """
+            CREATE TABLE test_update1
+            (
+                id int PRIMARY KEY,
+                value text,
+                geom geometry(Point,3857)
+            );
+            CREATE TABLE test_update2
+            (
+                id int PRIMARY KEY,
+                value_other int,
+                geom geometry(LineString,4326)
+            );
+        """,
+        """
+            DROP TABLE test_update1;
+            DROP TABLE test_update2;
+        """,
+    ):
+        yield
+
+
+@pytest.fixture
+def postgis_layer_update(creds, db_update_ctx):
+    with transaction.manager:
+        connection = PostgisConnection(**creds).persist()
+        layer = PostgisLayer(
+            connection=connection,
+            schema="public",
+            table="test_update1",
+            column_id="id",
+            column_geom="geom",
+        ).persist()
+        layer.setup()
+    yield layer.id
+
+
+def test_postgis_layer_update(postgis_layer_update, ngw_webtest_app: WebTestApp):
+    rapi = ngw_webtest_app.with_url(f"/api/resource/{postgis_layer_update}")
+    rapi.put(
+        json={
+            "postgis_layer": {
+                "table": "test_update2",
+                "fields": "update",
+            }
+        }
+    )
+
+    data = rapi.get().json
+
+    pldata = data["postgis_layer"]
+    assert pldata["table"] == "test_update2"
+    assert pldata["geometry_type"] == "LINESTRING"
+    assert pldata["geometry_srid"] == 4326
+
+    fldata = data["feature_layer"]
+    assert fldata["srs"]["id"] == 3857
+    fldata["geometry_type"] == "LINESTRING"
+    assert len(fldata["fields"]) == 1
+    fld = fldata["fields"][0]
+    assert fld["keyname"] == "value_other"
+    assert fld["datatype"] == "INTEGER"
 
 
 def read_setting(layer, name):
