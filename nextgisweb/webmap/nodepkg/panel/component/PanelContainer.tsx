@@ -1,5 +1,6 @@
 import classNames from "classnames";
 import type {
+  ComponentProps,
   ComponentPropsWithRef,
   FunctionComponent,
   PropsWithChildren,
@@ -8,6 +9,7 @@ import type {
 } from "react";
 
 import { useThemeVariables } from "@nextgisweb/gui/hook";
+import { ScrollArea } from "@nextgisweb/gui/scroll";
 
 import { PanelTitle } from "./PanelTitle";
 import type { PanelTitleProps } from "./PanelTitle";
@@ -21,6 +23,27 @@ export interface PanelContainerComponents {
   epilog?: FunctionComponent<ComponentPropsWithRef<"div">>;
 }
 
+export function Padded({ className, ...props }: ComponentProps<"div">) {
+  className = classNames(className, "ngw-webmap-panel-padded");
+  return <div className={className} {...props} />;
+}
+
+export function Unpadded({ ...props }: ComponentProps<"div">) {
+  return <div {...props} />;
+}
+
+export function PaddedScrollArea({
+  className,
+  ...props
+}: ComponentProps<"div">) {
+  className = classNames(className, "ngw-webmap-panel-padded");
+  return <ScrollArea className={className} direction="vertical" {...props} />;
+}
+
+export function UnpaddedScrollArea({ ...props }: ComponentProps<"div">) {
+  return <ScrollArea direction="vertical" {...props} />;
+}
+
 export interface PanelContainerProps extends PropsWithChildren {
   ref?: Ref<HTMLDivElement>;
   className?: string;
@@ -31,28 +54,6 @@ export interface PanelContainerProps extends PropsWithChildren {
   epilog?: ReactNode;
   sectionAccent?: boolean;
   components?: PanelContainerComponents;
-}
-
-export function Padded({
-  className,
-  ref,
-  ...props
-}: ComponentPropsWithRef<"div">) {
-  return (
-    <div
-      ref={ref}
-      className={classNames(className, "ngw-webmap-panel-padded")}
-      {...props}
-    />
-  );
-}
-
-export function Unpadded({
-  ref,
-  className,
-  ...props
-}: ComponentPropsWithRef<"div">) {
-  return <div ref={ref} className={classNames(className)} {...props} />;
 }
 
 export function PanelContainer({
@@ -103,3 +104,5 @@ export function PanelContainer({
 
 PanelContainer.Padded = Padded;
 PanelContainer.Unpadded = Unpadded;
+PanelContainer.PaddedScrollArea = PaddedScrollArea;
+PanelContainer.UnpaddedScrollArea = UnpaddedScrollArea;

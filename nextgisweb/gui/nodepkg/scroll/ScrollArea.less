@@ -1,0 +1,32 @@
+.ngw-gui-scroll-area {
+  display: flex;
+  position: relative;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+
+  & > &-viewport {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+  }
+
+  & > &-viewport > &-content {
+    display: flow-root;
+    min-width: min-content;
+  }
+
+  &&-vertical > &-viewport {
+    overflow-x: hidden;
+  }
+
+  &&-vertical > &-viewport > &-content {
+    min-width: 0;
+  }
+
+  &&-horizontal > &-viewport {
+    overflow-y: hidden;
+  }
+}

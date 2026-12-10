@@ -46,7 +46,10 @@ const DescriptionPanel = observer<PanelPluginWidgetProps<DescriptionStore>>(
       <PanelContainer
         className="ngw-webmap-panel-description"
         close={() => {}}
-        components={{ title: () => undefined }}
+        components={{
+          title: () => undefined,
+          content: PanelContainer.UnpaddedScrollArea,
+        }}
       >
         <DescriptionHtml
           className="content"

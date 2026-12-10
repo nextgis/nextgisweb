@@ -247,7 +247,7 @@ const SearchPanel = observer<PanelPluginWidgetProps>(({ store, display }) => {
         components={{
           title: SearchPanelTitle,
           prolog: PanelContainer.Unpadded,
-          content: PanelContainer.Unpadded,
+          content: PanelContainer.UnpaddedScrollArea,
         }}
       >
         <div className="results">{results}</div>

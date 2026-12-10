@@ -30,7 +30,10 @@
     flex-direction: column;
     gap: 8px;
     min-height: 0;
-    overflow-y: auto;
+
+    &:not(.ngw-gui-scroll-area) {
+      overflow-y: auto;
+    }
 
     .ngw-webmap-panel-section + .ngw-webmap-panel-section {
       border-top: 1px solid var(--theme-color-border-secondary);

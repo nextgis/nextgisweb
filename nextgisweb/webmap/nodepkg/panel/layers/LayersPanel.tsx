@@ -30,7 +30,7 @@ const LayersPanel = observer<PanelPluginWidgetProps>(
         close={store.close}
         epilog={<BasemapSelector map={display.map} />}
         components={{
-          content: PanelContainer.Unpadded,
+          content: PanelContainer.UnpaddedScrollArea,
           epilog: PanelContainer.Unpadded,
         }}
       >
