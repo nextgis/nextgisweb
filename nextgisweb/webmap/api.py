@@ -28,7 +28,7 @@ from nextgisweb.render import IRenderableScaleRange
 from nextgisweb.render.legend import ILegendSymbols
 from nextgisweb.render.util import scale_range_intersection
 from nextgisweb.resource import DataScope, Resource, ResourceFactory, ResourceRef, ResourceScope
-from nextgisweb.resource.model import resource_registry
+from nextgisweb.resource.model import permissions_memo, resource_registry
 
 from .adapter import ImageAdapter, WebMapAdapter
 from .component import WebMapComponent
@@ -676,9 +676,9 @@ def display_config(obj, request: Request) -> DisplayConfig:
     """Generate webmap display widget configuration
 
     :returns: Webmap widget display configuration"""
-    request.resource_permission(ResourceScope.read)
+    with permissions_memo(), _display_config_preload(obj):
+        request.resource_permission(ResourceScope.read)
 
-    with _display_config_preload(obj):
         plugin = dict()  # Map level plugins
         for p_cls in WebmapPlugin.registry:
             if p_mid_data := p_cls.is_supported(obj):

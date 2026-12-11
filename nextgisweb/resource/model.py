@@ -1,4 +1,6 @@
 from collections.abc import Mapping
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import datetime
 from functools import cache
 from logging import DEBUG
@@ -32,6 +34,20 @@ from .permission import Permission, Requirement, Requirements
 from .sattribute import ResourceRef, SColumn, SRelationship, SResource
 from .scope import DataScope, ResourceScope, Scope
 from .serialize import CRUTypes, SAttribute, Serializer
+
+_permissions_memo: ContextVar[dict[tuple[int, int], set[Permission]] | None] = ContextVar(
+    "ngw_resource_permissions_memo", default=None
+)
+
+
+@contextmanager
+def permissions_memo():
+    token = _permissions_memo.set({})
+    try:
+        yield
+    finally:
+        _permissions_memo.reset(token)
+
 
 ResourceID = Annotated[int, Meta(ge=0, description="Resource ID")]
 
@@ -360,13 +376,24 @@ class Resource(Base, metaclass=ResourceMeta):
         return PermissionSets(allow=allow, deny=deny, mask=mask)
 
     def permissions(self, user: User) -> set[Permission]:
+        memo = _permissions_memo.get()
+        key = None
+        if memo is not None:
+            key = (self.id, user.id)
+            cached = memo.get(key)
+            if cached is not None:
+                return cached
+
         sets = self.permission_sets(user)
 
         event = OnResourcePermissions(self, user, sets)
         notify(event)
         sets = event.permissions
 
-        return sets.allow - sets.mask - sets.deny
+        result = sets.allow - sets.mask - sets.deny
+        if memo is not None and key is not None:
+            memo[key] = result
+        return result
 
     def has_permission(self, permission: Permission, user: User) -> bool:
         return permission in self.permissions(user)
