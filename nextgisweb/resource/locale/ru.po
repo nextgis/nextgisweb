@@ -7,11 +7,12 @@ msgid "Permission not found"
 msgstr "Право доступа не найдено"
 
 #: attr/resource.py:108
+#: nodepkg/resource-section/children/ResourceSectionChildren.tsx:192
 msgid "Resource ID"
 msgstr "ID ресурса"
 
 #: attr/resource.py:110 nodepkg/page/search/ResultsTable.tsx:17
-#: nodepkg/resource-section/children/ResourceSectionChildren.tsx:190
+#: nodepkg/resource-section/children/ResourceSectionChildren.tsx:200
 msgid "Type"
 msgstr "Тип"
 
@@ -29,7 +30,7 @@ msgstr "Да"
 
 #: attr/resource.py:121 nodepkg/editor-widget/EditorWidget.tsx:46
 #: nodepkg/page/search/ResultsTable.tsx:18
-#: nodepkg/resource-section/children/ResourceSectionChildren.tsx:197
+#: nodepkg/resource-section/children/ResourceSectionChildren.tsx:207
 msgid "Owner"
 msgstr "Владелец"
 
@@ -209,7 +210,7 @@ msgstr "Закрыть"
 #: nodepkg/component/resource-picker/ResourcePickerChildren.tsx:32
 #: nodepkg/editor-widget/EditorWidget.tsx:19
 #: nodepkg/page/search/ResultsTable.tsx:16
-#: nodepkg/resource-section/children/ResourceSectionChildren.tsx:176
+#: nodepkg/resource-section/children/ResourceSectionChildren.tsx:177
 msgid "Display name"
 msgstr "Наименование"
 
@@ -294,7 +295,7 @@ msgstr "Есть несохраненные изменения. Закрыть �
 msgid "Close without saving"
 msgstr "Закрыть без сохранения"
 
-#: nodepkg/composite/CompositeWidgetModal.tsx:114
+#: nodepkg/composite/CompositeWidgetModal.tsx:117
 #: nodepkg/delete-page/DeletePage.tsx:156
 msgid "Cancel"
 msgstr "Отмена"
@@ -410,7 +411,7 @@ msgstr "Идентификатор для API интеграции (необяз
 msgid "Parent"
 msgstr "Родитель"
 
-#: nodepkg/export-modal/ExportModal.tsx:46
+#: nodepkg/export-modal/ExportModal.tsx:47
 msgid "Export"
 msgstr "Экспорт"
 
@@ -537,7 +538,7 @@ msgid "Found"
 msgstr "Найдено"
 
 #: nodepkg/page/search/ResultsTable.tsx:19
-#: nodepkg/resource-section/children/ResourceSectionChildren.tsx:205
+#: nodepkg/resource-section/children/ResourceSectionChildren.tsx:215
 msgid "Created"
 msgstr "Дата создания"
 
@@ -598,7 +599,7 @@ msgid "Update"
 msgstr "Изменить"
 
 #: nodepkg/resource-action-plugin.tsx:39
-#: nodepkg/resource-section/children/component/MenuDropdown.tsx:185
+#: nodepkg/resource-section/children/component/MenuDropdown.tsx:198
 msgid "Delete"
 msgstr "Удалить"
 
@@ -639,43 +640,51 @@ msgstr ""
 msgid "Contact Web GIS administrator"
 msgstr "Связаться с администратором Web GIS"
 
-#: nodepkg/resource-section/children/ResourceSectionChildren.tsx:223
+#: nodepkg/resource-section/children/ResourceSectionChildren.tsx:233
 msgid "Volume"
 msgstr "Размер"
 
-#: nodepkg/resource-section/children/component/MenuDropdown.tsx:99
+#: nodepkg/resource-section/children/component/MenuDropdown.tsx:103
 msgid "Moving resources"
 msgstr "Перемещение ресурсов"
 
-#: nodepkg/resource-section/children/component/MenuDropdown.tsx:152
+#: nodepkg/resource-section/children/component/MenuDropdown.tsx:156
 msgid "Turn off multiple selection"
 msgstr "Отключить множественный выбор"
 
-#: nodepkg/resource-section/children/component/MenuDropdown.tsx:153
+#: nodepkg/resource-section/children/component/MenuDropdown.tsx:157
 msgid "Select multiple resources"
 msgstr "Выбрать несколько ресурсов"
 
-#: nodepkg/resource-section/children/component/MenuDropdown.tsx:163
+#: nodepkg/resource-section/children/component/MenuDropdown.tsx:167
 msgid "Hide resource volume"
 msgstr "Скрыть размер ресурса"
 
-#: nodepkg/resource-section/children/component/MenuDropdown.tsx:164
+#: nodepkg/resource-section/children/component/MenuDropdown.tsx:168
 msgid "Show resource volume"
 msgstr "Показать размер ресурса"
 
-#: nodepkg/resource-section/children/component/MenuDropdown.tsx:176
+#: nodepkg/resource-section/children/component/MenuDropdown.tsx:180
 msgid "Hide resource creation date"
 msgstr "Скрыть дату создания ресурса"
 
-#: nodepkg/resource-section/children/component/MenuDropdown.tsx:177
+#: nodepkg/resource-section/children/component/MenuDropdown.tsx:181
 msgid "Show resource creation date"
 msgstr "Показать дату создания ресурса"
 
-#: nodepkg/resource-section/children/component/MenuDropdown.tsx:193
+#: nodepkg/resource-section/children/component/MenuDropdown.tsx:189
+msgid "Hide resource ID"
+msgstr "Скрыть ID ресурса"
+
+#: nodepkg/resource-section/children/component/MenuDropdown.tsx:190
+msgid "Show resource ID"
+msgstr "Показать ID ресурса"
+
+#: nodepkg/resource-section/children/component/MenuDropdown.tsx:206
 msgid "Move"
 msgstr "Переместить"
 
-#: nodepkg/resource-section/children/component/MenuDropdown.tsx:212
+#: nodepkg/resource-section/children/component/MenuDropdown.tsx:225
 msgid "Export vector layers"
 msgstr "Экспорт векторных слоёв"
 
@@ -704,7 +713,7 @@ msgstr "Создать ресурс"
 msgid "Everything"
 msgstr "Все ресурсы"
 
-#: nodepkg/resource-section/main/CreateResourceModal.tsx:137
+#: nodepkg/resource-section/main/CreateResourceModal.tsx:138
 msgid "Category"
 msgstr "Категория"
 

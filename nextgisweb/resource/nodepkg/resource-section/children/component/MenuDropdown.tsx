@@ -30,6 +30,8 @@ interface MenuDropdownProps {
   volumeVisible: boolean;
   storageEnabled: boolean;
   creationDateVisible: boolean;
+  resourceIdVisible: boolean;
+  setResourceIdVisible: Dispatch<SetStateAction<boolean>>;
   setCreationDateVisible: Dispatch<SetStateAction<boolean>>;
   setVolumeVisible: Dispatch<SetStateAction<boolean>>;
   setVolumeValues: Dispatch<SetStateAction<Record<number, number>>>;
@@ -50,6 +52,8 @@ export function MenuDropdown({
   storageEnabled,
   creationDateVisible,
   setCreationDateVisible,
+  resourceIdVisible,
+  setResourceIdVisible,
   setVolumeVisible,
   setVolumeValues,
   setAllowBatch,
@@ -156,6 +160,16 @@ export function MenuDropdown({
       },
     });
 
+    menuItems_.push({
+      key: "resource_id",
+      label: resourceIdVisible
+        ? gettext("Hide resource ID")
+        : gettext("Show resource ID"),
+      onClick: () => {
+        setResourceIdVisible(!resourceIdVisible);
+      },
+    });
+
     if (storageEnabled) {
       menuItems_.push({
         key: "volumes",
@@ -170,6 +184,7 @@ export function MenuDropdown({
         },
       });
     }
+
     menuItems_.push({
       key: "creation_dates",
       label: creationDateVisible
@@ -179,6 +194,7 @@ export function MenuDropdown({
         setCreationDateVisible(!creationDateVisible);
       },
     });
+
     if (allowBatch) {
       const deleteOperationConfig: MenuItem = {
         key: "delete",
@@ -241,6 +257,7 @@ export function MenuDropdown({
   }, [
     selectedAllowedForFeatureExport,
     creationDateVisible,
+    resourceIdVisible,
     storageEnabled,
     volumeVisible,
     allowBatch,
@@ -255,6 +272,7 @@ export function MenuDropdown({
     setVolumeVisible,
     showResourcePicker,
     setCreationDateVisible,
+    setResourceIdVisible,
   ]);
 
   if (!menuItems.length) {

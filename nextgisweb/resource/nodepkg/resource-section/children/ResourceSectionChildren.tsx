@@ -45,6 +45,7 @@ export function ResourceSectionChildren({
 }: ResourceSectionProps) {
   const [volumeVisible, setVolumeVisible] = useState(false);
   const [creationDateVisible, setCreationDateVisible] = useState(false);
+  const [resourceIdVisible, setResourceIdVisible] = useState(false);
   const [isDataLoading, setIsDataLoading] = useState(true);
   const [hasVisible, setHasVisible] = useState(false);
   const [allowBatch, setAllowBatch] = useState(false);
@@ -193,6 +194,15 @@ export function ResourceSectionChildren({
         dataIndex="clsDisplayName"
         sorter={sorterFactory("clsDisplayName")}
       />
+      {resourceIdVisible && (
+        <Column<ChildrenResource>
+          title={gettext("Resource ID")}
+          responsive={["md"]}
+          className="resourceId"
+          dataIndex="resourceId"
+          sorter={sorterFactory("resourceId")}
+        />
+      )}
       <Column<ChildrenResource>
         title={gettext("Owner")}
         responsive={["xl"]}
@@ -245,6 +255,8 @@ export function ResourceSectionChildren({
             storageEnabled={storageEnabled}
             creationDateVisible={creationDateVisible}
             setCreationDateVisible={setCreationDateVisible}
+            resourceIdVisible={resourceIdVisible}
+            setResourceIdVisible={setResourceIdVisible}
             setVolumeVisible={setVolumeVisible}
             setVolumeValues={setVolumeValues}
             setAllowBatch={setAllowBatch}
