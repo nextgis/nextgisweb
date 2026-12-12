@@ -86,9 +86,23 @@
 
         .legend {
           position: absolute;
+          padding: 5px;
           width: 100%;
           height: 100%;
           overflow: hidden;
+
+          .legend-entry {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            break-inside: avoid;
+            min-height: 20px;
+            font-size: 13px;
+
+            img {
+              flex: none;
+            }
+          }
         }
       }
 

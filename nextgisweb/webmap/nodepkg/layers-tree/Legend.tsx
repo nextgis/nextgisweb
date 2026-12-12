@@ -4,6 +4,7 @@ import { isValidElement } from "react";
 import { Checkbox, ConfigProvider, useToken } from "@nextgisweb/gui/antd";
 
 import type { LayerSymbols } from "../compat/type";
+import { LegendSymbolIcon } from "../component/LegendSymbolIcon";
 import type { LayerLegendSymbol } from "../layer-adapter/CoreLayer";
 import type { TreeLayerStore } from "../store/tree-store/TreeItemStore";
 import { getLegendSymbolRender } from "../utils/symbolsIntervals";
@@ -58,12 +59,7 @@ const LegendSymbol = observer(
             {symbol.icon}
           </span>
         ) : (
-          <img
-            width={20}
-            height={20}
-            src={"data:image/png;base64," + symbol.icon.data}
-            style={{ opacity: opacity ?? undefined }}
-          />
+          <LegendSymbolIcon data={symbol.icon.data} opacity={opacity} />
         )}
         <div className="legend-title">{symbol.display_name}</div>
       </div>

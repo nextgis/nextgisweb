@@ -7,13 +7,12 @@ import type { MenuProps } from "@nextgisweb/gui/antd";
 import { route } from "@nextgisweb/pyramid/api";
 import { gettext } from "@nextgisweb/pyramid/i18n";
 import type { Display } from "@nextgisweb/webmap/display";
+import { getPrintLegendItems } from "@nextgisweb/webmap/print-map/getPrintLegendItems";
 import type { PrintMapStore } from "@nextgisweb/webmap/print-map/store";
 import type { PrintMapSettings } from "@nextgisweb/webmap/print-map/type";
 import type { PrintBody, PrintFormat } from "@nextgisweb/webmap/type/api";
 
 import { exportFormats } from "../options";
-
-import { legendItemsToModel, legendToModel } from "./legendToModel";
 
 import { DownOutlined } from "@ant-design/icons";
 
@@ -49,11 +48,15 @@ const runExport = ({
     .then((dataUrl) => {
       const { width, height, margin } = settings;
 
-      let legend;
-      if (printMapStore.layout.legendCoords.displayed) {
-        const legendItems = legendItemsToModel(printMapStore.webMapItems);
-        legend = legendToModel(legendItems, printMapStore.layout.legendCoords);
-      }
+      const { displayed, legendColumns, ...legendCoords } =
+        printMapStore.layout.legendCoords;
+      const legend = displayed
+        ? {
+            ...legendCoords,
+            legend_columns: legendColumns,
+            legend_items: getPrintLegendItems(display.treeStore),
+          }
+        : undefined;
 
       let title;
       if (printMapStore.layout.titleCoords.displayed) {

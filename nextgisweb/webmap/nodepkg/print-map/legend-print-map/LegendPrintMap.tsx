@@ -1,58 +1,39 @@
 import { observer } from "mobx-react-lite";
-import { useCallback, useEffect } from "react";
+import { Fragment, useEffect } from "react";
+import type { ReactNode } from "react";
 
-import LayersTree from "../../layers-tree";
-import type { TreeWebmapItem } from "../../layers-tree/LayersTree";
+import type { LegendTreeNode } from "@nextgisweb/webmap/type/api";
+
+import { LegendSymbolIcon } from "../../component/LegendSymbolIcon";
+import { getPrintLegendItems } from "../getPrintLegendItems";
 import RndComp from "../rnd-comp";
 import type { LegendPrintMapProps, RndCoords } from "../type";
 
-const handleTreeItem = (
-  checked: number[],
-  expanded: number[],
-  layersItem: TreeWebmapItem
-) => {
-  const { key } = layersItem;
-
-  if (layersItem.isLeaf) {
-    if (!checked.includes(key)) {
-      return null;
-    }
-
-    const legendInfo =
-      layersItem.treeItem.isLayer() && layersItem.treeItem.legendInfo;
-
-    const hasLegend =
-      legendInfo &&
-      (legendInfo.open || legendInfo.single) &&
-      legendInfo.symbols;
-
-    if (hasLegend) {
-      return layersItem;
-    } else {
-      return null;
-    }
-  }
-
-  if (layersItem.children && expanded.includes(key)) {
-    const newLayersItems: TreeWebmapItem[] = [];
-    (layersItem.children as TreeWebmapItem[]).forEach((item) => {
-      const newTreeItem = handleTreeItem(checked, expanded, item);
-      if (newTreeItem) {
-        newLayersItems.push(newTreeItem);
-      }
-    });
-
-    return newLayersItems.length
-      ? { ...layersItem, children: newLayersItems }
-      : null;
-  }
-};
+function LegendItems({
+  items,
+  depth = 0,
+}: {
+  items: LegendTreeNode[];
+  depth?: number;
+}): ReactNode {
+  return items.map((item, index) => (
+    <Fragment key={index}>
+      <div className="legend-entry" style={{ paddingInlineStart: depth * 12 }}>
+        <LegendSymbolIcon data={item.icon} />
+        {item.is_group ? <strong>{item.title}</strong> : item.title}
+      </div>
+      <LegendItems
+        items={item.children}
+        depth={depth + (item.is_group ? 1 : 0)}
+      />
+    </Fragment>
+  ));
+}
 
 export const LegendPrintMap = observer(
   ({ display, legendCoords, printMapStore }: LegendPrintMapProps) => {
     const { treeStore } = display;
-    const { visibleLayers, visibleInRangeIds, expanded, deepTreeStamp } =
-      treeStore;
+    const { visibleLayers } = treeStore;
 
     useEffect(() => {
       const visibleLayersWithoutSymbols = visibleLayers.filter(
@@ -64,30 +45,6 @@ export const LegendPrintMap = observer(
         );
       }
     }, [treeStore, visibleLayers]);
-
-    const filterTreeItems = useCallback(
-      (layersItems: TreeWebmapItem[]) => {
-        const newLayersItems: TreeWebmapItem[] = [];
-        void deepTreeStamp;
-        layersItems.forEach((item) => {
-          const newTreeItem = handleTreeItem(visibleInRangeIds, expanded, item);
-          if (newTreeItem) {
-            newLayersItems.push(newTreeItem);
-          }
-        });
-        return newLayersItems;
-      },
-      [expanded, visibleInRangeIds, deepTreeStamp]
-    );
-
-    const onFilterItems = useCallback(
-      (layersItems: TreeWebmapItem[]) => {
-        const filteredItems = filterTreeItems(layersItems);
-        printMapStore.setWebMapItems(filteredItems);
-        return filteredItems;
-      },
-      [filterTreeItems, printMapStore]
-    );
 
     const style = { columnCount: legendCoords.legendColumns };
 
@@ -107,16 +64,7 @@ export const LegendPrintMap = observer(
         displayed
       >
         <div className="legend" style={style}>
-          <LayersTree
-            store={treeStore}
-            showDropdown={false}
-            draggable={false}
-            checkable={false}
-            selectable={false}
-            showLine={false}
-            expandable={false}
-            onFilterItems={onFilterItems}
-          />
+          <LegendItems items={getPrintLegendItems(treeStore)} />
         </div>
       </RndComp>
     );

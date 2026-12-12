@@ -7,6 +7,7 @@ import type { TreeProps } from "@nextgisweb/gui/antd";
 import { EditIcon } from "@nextgisweb/gui/icon";
 import { findNode } from "@nextgisweb/gui/util/tree";
 
+import { LegendSymbolIcon } from "../component/LegendSymbolIcon";
 import type { TreeStore } from "../store";
 import type {
   TreeItemStore,
@@ -52,11 +53,9 @@ const LegendIcon = observer(({ treeItem }: { treeItem: TreeLayerStore }) => {
       legendInfo.symbols
     ) {
       return (
-        <img
-          width={20}
-          height={20}
-          src={"data:image/png;base64," + legendInfo.symbols[0].icon.data}
-          style={{ opacity: opacity ?? undefined }}
+        <LegendSymbolIcon
+          data={legendInfo.symbols[0].icon.data}
+          opacity={opacity}
         />
       );
     }
@@ -152,14 +151,10 @@ export const LayersTree = observer(
         if (treeItem.isGroup()) {
           item.title = <LayerTreeItemTitle {...titleProps} />;
 
-          const children: TreeWebmapItem[] = [];
-          [...treeItem.childrenIds].reverse().forEach((cid) => {
-            const it = store.getItemById(cid);
-            if (it) {
-              children.push(handleWebMapItem(it));
-            }
-          });
-          item.children = children;
+          item.children = store
+            .getChildren(treeItem)
+            .reverse()
+            .map(handleWebMapItem);
         }
         return item;
       },
@@ -169,9 +164,7 @@ export const LayersTree = observer(
     const preparedWebMapItems = useMemo(() => {
       void treeStructureStamp;
       void deepTreeStamp;
-      return store
-        .getChildren({ childrenIds: [...childrenIds].reverse() })
-        .map(handleWebMapItem);
+      return store.getChildren({ childrenIds }).reverse().map(handleWebMapItem);
     }, [
       store,
       childrenIds,
