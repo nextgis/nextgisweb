@@ -21,6 +21,7 @@ import { getAttachmentKey } from "@nextgisweb/feature-attachment/attachment-edit
 import type { FeatureAttachment } from "@nextgisweb/feature-attachment/type";
 import { Image } from "@nextgisweb/gui/antd";
 import { CentralLoading } from "@nextgisweb/gui/component";
+import { downloadBlob } from "@nextgisweb/gui/util";
 
 import type { PhotospherePreviewNode } from "../../photosphere-preview";
 import { getFeatureImage } from "../util/getFeatureImage";
@@ -185,14 +186,7 @@ export function AttachmentPreviewGroup({
       fetch(url)
         .then((response) => response.blob())
         .then((blob) => {
-          const blobUrl = URL.createObjectURL(new Blob([blob]));
-          const link = document.createElement("a");
-          link.href = blobUrl;
-          link.download = activeAttachment.name;
-          document.body.appendChild(link);
-          link.click();
-          URL.revokeObjectURL(blobUrl);
-          link.remove();
+          downloadBlob(new Blob([blob]), activeAttachment.name);
         });
     }
   }, [featureId, activeAttachment, resourceId]);

@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { Button, Dropdown, Space } from "@nextgisweb/gui/antd";
 import type { MenuProps } from "@nextgisweb/gui/antd";
+import { downloadBlob } from "@nextgisweb/gui/util";
 import { route } from "@nextgisweb/pyramid/api";
 import { gettext } from "@nextgisweb/pyramid/i18n";
 import type { Display } from "@nextgisweb/webmap/display";
@@ -33,6 +34,7 @@ const runExport = ({
   settings,
   printMapStore,
   setLoad,
+  print,
 }: ExportProps) => {
   setLoad(true);
 
@@ -81,12 +83,16 @@ const runExport = ({
       const webmapId = display.config.webmapId;
       route("webmap.print", { id: webmapId })
         .post({ json: body })
-        .then((blob) => {
-          const file = window.URL.createObjectURL(blob as Blob);
-          const tab = window.open();
-          if (tab) {
-            tab.location.href = file;
-            setLoad(false);
+        .then((response) => {
+          const blob = response as Blob;
+          if (print) {
+            const file = URL.createObjectURL(blob);
+            const tab = window.open(file);
+            if (!tab) {
+              URL.revokeObjectURL(file);
+            }
+          } else {
+            downloadBlob(blob, `webmap-${webmapId}.${format}`);
           }
         })
         .finally(() => {
