@@ -69,6 +69,7 @@ extras_require = {
     "development": [
         "bump2version",
         "coverage",
+        "debugpy",
         "freezegun",
         "json5",
         "mapbox-vector-tile",
