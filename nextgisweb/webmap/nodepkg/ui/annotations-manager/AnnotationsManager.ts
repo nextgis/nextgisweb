@@ -52,6 +52,17 @@ export class AnnotationsManager {
     if (this.visibleMode !== null) return;
     this.activeGeometryType = null;
     this.visibleMode = this._getInitialVisibleMode();
+    const value = this._display.urlParams.annot_filter;
+    if (typeof value === "string") {
+      const categories = value.split(",");
+      this.filter = {
+        public: categories.includes("public"),
+        own: categories.includes("own"),
+        private:
+          !!this._display.config.annotations?.scope.manage &&
+          categories.includes("private"),
+      };
+    }
   }
 
   @actionBound

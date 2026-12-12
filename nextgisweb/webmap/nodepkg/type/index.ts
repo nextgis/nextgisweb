@@ -47,6 +47,7 @@ export interface DisplayURLParams {
   hl_attr?: string;
   controls?: string[];
   linkMainMap?: "true";
+  annot_filter?: string;
 }
 
 export interface TinyConfig {
