@@ -340,12 +340,18 @@ export const FeatureGridActions = observer(
               <Input
                 value={queryParams?.ilike}
                 placeholder={msgSearchPlaceholder}
-                onChange={(e) =>
-                  store.setQueryParams({
-                    ...store.queryParams,
-                    ilike: e.target.value,
-                  })
-                }
+                onChange={(e) => {
+                  const search = e.target.value;
+                  store.setQueryParams((prev) => {
+                    const params = { ...prev };
+                    if (search) {
+                      params.ilike = search;
+                    } else {
+                      delete params.ilike;
+                    }
+                    return params;
+                  });
+                }}
                 allowClear
                 size={size}
               />
