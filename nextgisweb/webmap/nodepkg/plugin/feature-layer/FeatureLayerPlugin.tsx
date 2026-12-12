@@ -1,7 +1,6 @@
 import { lazy } from "react";
 
 import { gettext } from "@nextgisweb/pyramid/i18n";
-import topic from "@nextgisweb/webmap/compat/topic";
 import type { TreeLayerStore } from "@nextgisweb/webmap/store/tree-store/TreeItemStore";
 import type { PluginMenuItem } from "@nextgisweb/webmap/type";
 
@@ -33,7 +32,6 @@ export class FeatureLayerPlugin extends PluginBase {
         label: item.label,
         component: webmapFeatureGridTabLazy,
         props: {
-          topic,
           item,
           plugin: this,
         },

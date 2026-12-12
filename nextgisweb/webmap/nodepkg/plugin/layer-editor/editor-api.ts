@@ -9,7 +9,6 @@ import {
   getOlLayout,
 } from "@nextgisweb/feature-layer/util/geometry-types";
 import { route } from "@nextgisweb/pyramid/api";
-import topic from "@nextgisweb/webmap/compat/topic";
 import type { Display } from "@nextgisweb/webmap/display";
 import type { TreeLayerStore } from "@nextgisweb/webmap/store/tree-store/TreeItemStore";
 
@@ -166,6 +165,4 @@ export async function saveChanges({
   await patchFeaturesOnServer({ resourceId, features });
 
   display.reloadLayer(item);
-
-  topic.publish("/webmap/feature-table/refresh", item.layerId);
 }

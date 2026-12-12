@@ -4,6 +4,7 @@ import { lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { errorModal } from "@nextgisweb/gui/error";
 import { useShowModal } from "@nextgisweb/gui/index";
+import { useInjection } from "@nextgisweb/pyramid/di";
 import { gettextf } from "@nextgisweb/pyramid/i18n";
 import { useDisplayContext } from "@nextgisweb/webmap/display/context";
 import { ButtonControl } from "@nextgisweb/webmap/map-component";
@@ -13,6 +14,7 @@ import MapToolbarControl from "@nextgisweb/webmap/map-component/control/MapToolb
 import { useToggleGroupItem } from "@nextgisweb/webmap/map-component/control/toggle-group";
 import { hasOlMap } from "@nextgisweb/webmap/ol/util/hasOlMap";
 import type { TreeLayerStore } from "@nextgisweb/webmap/store/tree-store/TreeItemStore";
+import { featureGridInjection } from "@nextgisweb/webmap/webmap-feature-grid-tab/featureGridInjection";
 
 import { EditableResource } from "./EditableResource";
 import { saveChanges } from "./editor-api";
@@ -32,6 +34,7 @@ const FinishEditingDialogLazy = lazy(
 const ToolEditor = observer(
   ({ order = 0, position, groupId }: ToolEditorProps) => {
     const { display } = useDisplayContext();
+    const featureGrids = useInjection(featureGridInjection);
     const { mapStore } = useMapContext();
     const { adapter } = mapStore;
     const olMap = hasOlMap(adapter) ? adapter.map : undefined;
@@ -92,6 +95,7 @@ const ToolEditor = observer(
                   source,
                   item,
                 });
+                featureGrids.refresh({ resetQuery: true });
               } catch (er) {
                 await new Promise<void>((resolve) => {
                   errorModal(er, {
@@ -123,6 +127,7 @@ const ToolEditor = observer(
       treeStore.editableLayers,
       treeStore,
       modalStore,
+      featureGrids,
       showModal,
     ]);
 
