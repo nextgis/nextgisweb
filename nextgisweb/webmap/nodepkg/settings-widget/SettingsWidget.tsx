@@ -106,7 +106,6 @@ export const SettingsWidget: EditorWidget<SettingStore> = observer(
                 store.update({ legendSymbols: v });
               }}
               style={{ width: "100%" }}
-              allowClear
             />
           </Lot>
           <Lot label={msgAnnotationsLabel}>
