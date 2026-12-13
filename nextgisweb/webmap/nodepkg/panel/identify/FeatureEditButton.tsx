@@ -2,10 +2,11 @@ import { lazy, useMemo } from "react";
 
 import { useShowModal } from "@nextgisweb/gui";
 import { Button } from "@nextgisweb/gui/antd";
+import { useInjection } from "@nextgisweb/pyramid/di";
 import { gettext } from "@nextgisweb/pyramid/i18n";
-import topic from "@nextgisweb/webmap/compat/topic";
 import type { Display } from "@nextgisweb/webmap/display";
 import type { TreeItemConfig } from "@nextgisweb/webmap/type/TreeItems";
+import { featureGridInjection } from "@nextgisweb/webmap/webmap-feature-grid-tab/featureGridInjection";
 
 import type { FeatureEditButtonProps } from "./identification";
 
@@ -49,6 +50,7 @@ export const FeatureEditButton = ({
     [display, resourceId]
   );
   const { showModal, modalHolder, isLoading } = useShowModal();
+  const featureGrids = useInjection(featureGridInjection);
 
   if (!editEnabled) {
     return null;
@@ -61,11 +63,9 @@ export const FeatureEditButton = ({
         resourceId,
         showGeometryTab: false,
         onSave: () => {
+          display.reloadResourceLayers(resourceId);
           onUpdate();
-          topic.publish("feature.updated", {
-            resourceId,
-            featureId,
-          });
+          featureGrids.refresh({ layerId: resourceId });
         },
       },
     });

@@ -11,18 +11,20 @@ import type { NgwExtent } from "@nextgisweb/feature-layer/type/api";
 import { message } from "@nextgisweb/gui/antd";
 import type { NoticeType } from "@nextgisweb/gui/antd";
 import { route } from "@nextgisweb/pyramid/api/route";
+import { useInjection } from "@nextgisweb/pyramid/di";
 import { useAbortController } from "@nextgisweb/pyramid/hook";
 import { gettext } from "@nextgisweb/pyramid/i18n";
 import FilterExtentBtn from "@nextgisweb/webmap/filter-extent-btn";
 import { hasOlMap } from "@nextgisweb/webmap/ol/util/hasOlMap";
 import ZoomToFilteredBtn from "@nextgisweb/webmap/zoom-to-filtered-btn";
 
-import type topic from "../compat/topic";
 import type { Display } from "../display";
 import { useDisplayContext } from "../display/context";
 import type { PluginBase } from "../plugin/PluginBase";
 import type { FeatureLayerWebMapPluginConfig } from "../plugin/type";
 import type { TreeLayerStore } from "../store/tree-store/TreeItemStore";
+
+import { featureGridInjection } from "./featureGridInjection";
 
 import GoToIcon from "@nextgisweb/icon/material/center_focus_weak";
 
@@ -33,7 +35,6 @@ const wkt = new WKT();
 interface WebMapFeatureGridTabProps {
   plugin: PluginBase;
   item: TreeLayerStore;
-  topic: typeof topic;
 }
 
 const FilterExtentAction = observer(
@@ -60,32 +61,21 @@ const FilterExtentAction = observer(
 );
 
 export const WebMapFeatureGridTab = observer(
-  ({ topic, plugin, item }: WebMapFeatureGridTabProps) => {
+  ({ plugin, item }: WebMapFeatureGridTabProps) => {
     const { layerId, filter, lastSyncedAt } = item;
     const filterRef = useRef(filter);
-    const topicHandlers = useRef<ReturnType<typeof topic.subscribe>[]>([]);
     const { display } = useDisplayContext();
+    const featureGrids = useInjection(featureGridInjection);
 
     const [editorProps] = useState(() => ({ showGeometryTab: false }));
-
-    const [featureStore, setFeatureStore] = useState<FeatureGridStore | null>(
-      null
-    );
 
     const [messageApi, contextHolder] = message.useMessage();
     const { makeSignal } = useAbortController();
 
-    const reloadLayer = useCallback(() => {
-      // It is possible to have few webmap layers for one resource id
-      const layers = display.treeStore.filter({
-        type: "layer",
-        layerId,
-      });
-
-      layers?.forEach((item) => {
-        display.reloadLayer(item);
-      });
-    }, [display, layerId]);
+    const reloadLayer = useCallback(
+      () => display.reloadResourceLayers(layerId),
+      [display, layerId]
+    );
 
     const store = useMemo(() => {
       const item = Object.values(
@@ -242,46 +232,10 @@ export const WebMapFeatureGridTab = observer(
     }, [lastSyncedAt, makeSignal]);
 
     useEffect(() => {
-      if (!store) return;
-      const featureUpdatedEvent = ({ resourceId }: { resourceId: number }) => {
-        if (layerId === resourceId) {
-          store.bumpVersion();
-          reloadLayer();
-        }
-      };
-
-      const subscribe = () => {
-        topicHandlers.current.push(
-          topic.subscribe("feature.updated", featureUpdatedEvent),
-          topic.subscribe("/webmap/feature-table/refresh", () => {
-            store.setQueryParams(null);
-            store.bumpVersion();
-          })
-        );
-      };
-
-      const unsubscribe = () => {
-        topicHandlers.current.forEach((handler) => handler.remove());
-        topicHandlers.current = [];
-      };
-
-      subscribe();
-
-      setFeatureStore(store);
-
-      return () => {
-        setFeatureStore(null);
-        unsubscribe();
-      };
-    }, [
-      topic,
-      display,
-      layerId,
-      messageApi,
-      plugin.identity,
-      store,
-      reloadLayer,
-    ]);
+      if (store) {
+        return featureGrids.register(store);
+      }
+    }, [featureGrids, store]);
 
     useEffect(() => {
       if (!store) return;
@@ -296,18 +250,14 @@ export const WebMapFeatureGridTab = observer(
       store.setSelectedIds(selected);
     }, [store, display.highlighter.highlighted, layerId]);
 
-    if (!featureStore) {
+    if (!store) {
       return null;
     }
 
     return (
       <>
         {contextHolder}
-        <FeatureGrid
-          id={layerId}
-          store={featureStore}
-          editorProps={editorProps}
-        />
+        <FeatureGrid id={layerId} store={store} editorProps={editorProps} />
       </>
     );
   }

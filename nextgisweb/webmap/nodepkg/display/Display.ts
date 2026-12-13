@@ -162,6 +162,12 @@ export class Display {
     this.editingInProgress = value;
   }
 
+  reloadResourceLayers(layerId: number): void {
+    for (const item of this.treeStore.filter({ type: "layer", layerId })) {
+      this.reloadLayer(item);
+    }
+  }
+
   reloadLayer(item: TreeLayerStore): void {
     refreshRenderCache(item.styleId);
     this.map.getLayer(item.id)?.reload();
