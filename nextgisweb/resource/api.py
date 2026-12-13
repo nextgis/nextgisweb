@@ -960,53 +960,53 @@ def search(
     """Search resources
 
     :returns: List of resources matching the search criteria"""
+    with Resource.permissions_memo():
+        query = root.query().where(*attrs.filters(), *resmeta.filters(Resource.id))
 
-    query = root.query().where(*attrs.filters(), *resmeta.filters(Resource.id))
+        order_norm, order_clauses, need_owner_join = _search_order(order)
+        if need_owner_join:
+            query = query.join(Resource.owner_user)
+        query = query.order_by(*order_clauses)
 
-    order_norm, order_clauses, need_owner_join = _search_order(order)
-    if need_owner_join:
-        query = query.join(Resource.owner_user)
-    query = query.order_by(*order_clauses)
+        cs_keys = None if serialization == "full" else ("resource",)
+        serializer = CompositeSerializer(keys=cs_keys, user=request.user)
+        check_perm = lambda res, u=request.user: res.has_permission(ResourceScope.read, u)
 
-    cs_keys = None if serialization == "full" else ("resource",)
-    serializer = CompositeSerializer(keys=cs_keys, user=request.user)
-    check_perm = lambda res, u=request.user: res.has_permission(ResourceScope.read, u)
-
-    legacy_mode = not breadcrumb and limit is None and offset == 0 and len(order) == 0
-    if legacy_mode:
-        return [
-            serializer.serialize(res, CompositeRead)
-            for (res,) in DBSession.execute(query)
-            if check_perm(res)
-        ]
-
-    permitted = [res for (res,) in DBSession.execute(query) if check_perm(res)]
-    total_count = len(permitted)
-
-    page = permitted[offset:]
-    if limit is not None:
-        page = page[:limit]
-
-    items = [serializer.serialize(res, CompositeRead) for res in page]
-
-    result = SearchResponse(
-        items=items,
-        total_count=total_count,
-        limit=limit,
-        offset=offset,
-        order=order_norm,
-    )
-
-    if breadcrumb:
-        result.breadcrumb = {
-            res.id: [
-                SearchBreadcrumbNode(id=node.id, display_name=node.display_name)
-                for node in tuple(res.parents) + (res,)
+        legacy_mode = not breadcrumb and limit is None and offset == 0 and len(order) == 0
+        if legacy_mode:
+            return [
+                serializer.serialize(res, CompositeRead)
+                for (res,) in DBSession.execute(query)
+                if check_perm(res)
             ]
-            for res in page
-        }
 
-    return result
+        permitted = [res for (res,) in DBSession.execute(query) if check_perm(res)]
+        total_count = len(permitted)
+
+        page = permitted[offset:]
+        if limit is not None:
+            page = page[:limit]
+
+        items = [serializer.serialize(res, CompositeRead) for res in page]
+
+        result = SearchResponse(
+            items=items,
+            total_count=total_count,
+            limit=limit,
+            offset=offset,
+            order=order_norm,
+        )
+
+        if breadcrumb:
+            result.breadcrumb = {
+                res.id: [
+                    SearchBreadcrumbNode(id=node.id, display_name=node.display_name)
+                    for node in tuple(res.parents) + (res,)
+                ]
+                for res in page
+            }
+
+        return result
 
 
 class ResourceVolume(Struct, kw_only=True):
@@ -1031,9 +1031,13 @@ def resource_volume(
             for child in res.children:
                 yield from _traverse(child)
 
-    try:
-        ids = list(_traverse(resource))
-    except InsufficientPermissions:
+    with Resource.permissions_memo():
+        try:
+            ids = list(_traverse(resource))
+        except InsufficientPermissions:
+            ids = None
+
+    if ids is None:
         volume = 0
     else:
         res = CoreComponent.current().query_storage(dict(resource_id=lambda col: col.in_(ids)))

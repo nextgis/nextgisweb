@@ -676,9 +676,9 @@ def display_config(obj, request: Request) -> DisplayConfig:
     """Generate webmap display widget configuration
 
     :returns: Webmap widget display configuration"""
-    request.resource_permission(ResourceScope.read)
+    with Resource.permissions_memo(), _display_config_preload(obj):
+        request.resource_permission(ResourceScope.read)
 
-    with _display_config_preload(obj):
         plugin = dict()  # Map level plugins
         for p_cls in WebmapPlugin.registry:
             if p_mid_data := p_cls.is_supported(obj):

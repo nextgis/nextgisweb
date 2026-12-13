@@ -275,3 +275,31 @@ def test_permission_event(
     assert not any(data["resource"].values())
     assert call_user == 3  # Main / group / subgroup
     assert call_admin >= 3
+
+
+@pytest.mark.usefixtures("ngw_txn")
+def test_permissions_memo(ngw_resource_group):
+    user = User.filter_by(keyname="administrator").one()
+    res = Resource.filter_by(id=ngw_resource_group).one()
+
+    calls = 0
+    orig = res.permission_sets
+
+    def counted(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        return orig(*args, **kwargs)
+
+    res.permission_sets = counted
+    try:
+        assert res.permissions(user) == res.permissions(user)
+        assert calls == 2
+
+        calls = 0
+        with Resource.permissions_memo():
+            p1 = res.permissions(user)
+            p2 = res.permissions(user)
+        assert p1 == p2
+        assert calls == 1
+    finally:
+        res.permission_sets = orig

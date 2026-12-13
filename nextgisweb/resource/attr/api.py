@@ -124,24 +124,25 @@ def attr(request: Request, *, body: ResourceAttrRequest) -> ResourceAttrResponse
 
     ctx = ResourceAttrRequestContext(request=request)
     result: list[ResourceAttrResponseItem] = []
-    for (res,) in DBSession.execute(query):
-        if not res.has_permission(ResourceScope.read, user=user):
-            continue
-        values: list[Any] = [None] * len(body.attributes)
-        for srlzr_cls, attrs in from_serializer.items():
-            if not srlzr_cls.is_applicable(res):
+    with Resource.permissions_memo():
+        for (res,) in DBSession.execute(query):
+            if not res.has_permission(ResourceScope.read, user=user):
                 continue
-            srlzr = srlzr_cls(res, user=user)
-            for idx, sattr, attr in attrs:
-                sattr.serialize(srlzr)
-                if (value := srlzr.data.get(sattr.attrname, UNSET)) is UNSET:
-                    values[idx] = _Forbidden()
-                else:
-                    values[idx] = _Value(value)
-        for idx, attr in others:
-            values[idx] = _Value(attr(res, ctx=ctx))
+            values: list[Any] = [None] * len(body.attributes)
+            for srlzr_cls, attrs in from_serializer.items():
+                if not srlzr_cls.is_applicable(res):
+                    continue
+                srlzr = srlzr_cls(res, user=user)
+                for idx, sattr, attr in attrs:
+                    sattr.serialize(srlzr)
+                    if (value := srlzr.data.get(sattr.attrname, UNSET)) is UNSET:
+                        values[idx] = _Forbidden()
+                    else:
+                        values[idx] = _Value(value)
+            for idx, attr in others:
+                values[idx] = _Value(attr(res, ctx=ctx))
 
-        result.append(ResourceAttrResponseItem(id=res.id, values=values))
+            result.append(ResourceAttrResponseItem(id=res.id, values=values))
 
     return ResourceAttrResponse(items=result)
 
