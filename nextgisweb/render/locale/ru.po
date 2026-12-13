@@ -14,6 +14,22 @@ msgstr ""
 msgid "Invalid symbols sequence"
 msgstr "Некорректная последовательность символов"
 
+#: tile_fetcher.py:52
+msgid "The remote server did not respond in time."
+msgstr "Удаленный сервер не ответил вовремя."
+
+#: tile_fetcher.py:193
+msgid "Unable to get a response from the remote server."
+msgstr "Не удалось получить ответ от удаленного сервера."
+
+#: tile_fetcher.py:203
+msgid "The remote server returned an unexpected HTTP status code ({})."
+msgstr "Удаленный сервер вернул неожиданный код статуса HTTP ({})."
+
+#: tile_fetcher.py:248
+msgid "The tile fetcher worker terminated unexpectedly."
+msgstr "Поток загрузки тайлов неожиданно завершился."
+
 #: component.py:24 nodepkg/tile-cache-widget/TileCacheWidget.tsx:93
 msgid "Tile cache"
 msgstr "Тайловый кэш"

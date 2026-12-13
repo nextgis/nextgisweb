@@ -4,10 +4,10 @@ import httpx2
 import pytest
 import transaction
 
-from nextgisweb.core.exception import ExternalServiceError
+from nextgisweb.core.exception import ExternalServiceError, ValidationError
+from nextgisweb.render.tile_fetcher import TimeoutError as FetcherTimeoutError
 
 from ..model import TMSConnection
-from ..tile_fetcher import TimeoutError as FetcherTimeoutError
 
 pytestmark = pytest.mark.usefixtures("ngw_resource_defaults", "ngw_auth_administrator")
 
@@ -45,7 +45,7 @@ def test_httpx_exception_mapped(exc_class, mapped_to, connection):
 
 
 def test_unexpected_status_code(connection):
-    response = MagicMock(status_code=500)
+    response = MagicMock(status_code=500, headers={"Content-Type": "text/plain"})
 
     async def fake_get(*args, **kwargs):
         return response
@@ -55,4 +55,12 @@ def test_unexpected_status_code(connection):
             list(TMSConnection.filter_by(id=connection).one().get_tiles("ngw", 0, 0, 0, 0, 0))
 
     assert "(500)" in str(exc_info.value.message)
-    assert exc_info.value.data == {"status_code": 500}
+    assert exc_info.value.data == {"status_code": 500, "content_type": "text/plain"}
+
+
+def test_layer_name_required():
+    with transaction.manager:
+        conn = TMSConnection(url_template="http://invalid.test/{layer}/{z}/{x}/{y}").persist()
+
+    with pytest.raises(ValidationError):
+        list(TMSConnection.filter_by(id=conn.id).one().get_tiles(None, 0, 0, 0, 0, 0))

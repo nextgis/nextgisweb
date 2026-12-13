@@ -1,6 +1,7 @@
 from io import BytesIO
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
+import httpx2
 import numpy as np
 import pytest
 import transaction
@@ -11,7 +12,6 @@ from nextgisweb.pyramid.tomb import Response
 from nextgisweb.spatial_ref_sys.model import BOUNDS_EPSG_3857, SRS
 
 from ..model import TMSConnection, TMSLayer
-from ..tile_fetcher import FetchResult, FetchStatus, TileFetcher
 
 pytestmark = pytest.mark.usefixtures("ngw_resource_defaults", "ngw_auth_administrator")
 
@@ -90,13 +90,12 @@ def test_connection_referer(referer, ngw_resource_defaults):
 
     captured = {}
 
-    def fake_put(data):
-        captured.update(data.get("req_kw", {}))
-        data["answer"].put_nowait(FetchResult(FetchStatus.DONE))
+    async def fake_get(self, url, **kwargs):
+        captured.update(kwargs)
+        return MagicMock(status_code=204, headers={})
 
-    fetcher = TileFetcher.instance()
-    with patch.object(fetcher._queue, "put_nowait", side_effect=fake_put):
-        list(conn.get_tiles(None, 0, 0, 0, 0, 0))
+    with patch.object(httpx2.AsyncClient, "get", fake_get):
+        assert list(conn.get_tiles(None, 0, 0, 0, 0, 0)) == [((0, 0), None)]
 
     actual = captured.get("headers", {}).get("Referer")
     assert actual is None if referer is None else actual == referer

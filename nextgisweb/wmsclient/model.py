@@ -1,9 +1,10 @@
 import math
 import re
 from collections.abc import Callable
+from contextlib import closing
 from datetime import datetime
 from io import BytesIO
-from typing import TYPE_CHECKING, Annotated, Literal, Self
+from typing import TYPE_CHECKING, Annotated, Any, Literal, Self
 from urllib.parse import parse_qsl, quote, urlencode, urlparse, urlunparse
 
 import requests
@@ -30,6 +31,7 @@ from nextgisweb.core.exception import ExternalServiceError, ValidationError
 from nextgisweb.jsrealm import TSExport
 from nextgisweb.layer import IBboxLayer, SpatialLayerMixin
 from nextgisweb.render import IExtentRenderRequest, IRenderableStyle, ITileRenderRequest
+from nextgisweb.render.tile_fetcher import Tile, TileFetcher, UnexpectedStatusError
 from nextgisweb.resource import (
     ConnectionScope,
     CRUTypes,
@@ -107,6 +109,25 @@ def service_version(version: str) -> tuple[Literal["WMS", "WMTS"], str]:
     return "WMS", version
 
 
+def _build_wms_url(
+    base_url: str, connection_version: str, request: str, query: dict[str, Any] | None = None
+) -> str:
+    up = urlparse(base_url, allow_fragments=False)
+    service, version = service_version(connection_version)
+
+    query_main: dict[str, Any] = dict(parse_qsl(up.query))
+    query_main["service"] = service
+    query_main["request"] = request
+    query_main["version"] = version
+    if query is not None:
+        query_main.update(query)
+
+    # ArcGIS server requires that space is url-encoded as "%20"
+    query_encoded = urlencode(query_main, quote_via=quote)
+
+    return urlunparse((up.scheme, up.netloc, up.path, None, query_encoded, None))
+
+
 url_pattern = re.compile(
     r"^(https?:\/\/)([a-zа-яё0-9\-._~%]+|\[[a-zа-яё0-9\-._~%!$&\'()*+,;=:]+\])+(:[0-9]+)?(\/[a-zа-яё0-9\-._~%!$&\'()*+,;=:@]+)*\/?(\?[a-zа-яё0-9\-._~%!$&\'()*+,;=:@\/?]*)?$",
     re.IGNORECASE | re.UNICODE,
@@ -172,39 +193,28 @@ class WMSConnection(Resource):
                 detail=f"{type(exc).__name__}.",
             ) from exc
 
-    def request_wms(self, request: str, query=None) -> requests.Response:
+    def request_base_url(self, request: str) -> str:
         capcache = self.capcache_dict
-        url = (capcache.get("urls", {}).get(request) if capcache else None) or self.url
-        up = urlparse(url, allow_fragments=False)
+        return (capcache.get("urls", {}).get(request) if capcache else None) or self.url
 
-        service, version = service_version(self.version)
-
-        query_main = dict(parse_qsl(up.query))
-        query_main["service"] = service
-        query_main["request"] = request
-        query_main["version"] = version
-        if query is not None:
-            query_main.update(query)
-
-        # ArcGIS server requires that space is url-encoded as "%20"
-        query_encoded = urlencode(query_main, quote_via=quote)
-
-        url = urlunparse((up.scheme, up.netloc, up.path, None, query_encoded, None))
+    def request_wms(self, request: str, query=None) -> requests.Response:
+        url = _build_wms_url(self.request_base_url(request), self.version, request, query)
         return self.request_wms_url(url)
 
     def capcache_query(self):
         response = self.request_wms("GetCapabilities")
 
         try:
-            root = etree.parse(BytesIO(response.content)).getroot()
+            tree = etree.parse(BytesIO(response.content))
         except etree.XMLSyntaxError as exc:
             raise ExternalServiceError(
                 gettext("Failed to parse the XML response from the remote server."),
                 data=response_diagnostics(response),
             ) from exc
+        root = tree.getroot()
 
         self.capcache_tstamp = utcnow_naive()
-        self.capcache_xml = response.content
+        self.capcache_xml = response.content.decode(tree.docinfo.encoding or "utf-8")
 
         service = service_version(self.version)[0]
         version_supported = WMS_VERSIONS if service == "WMS" else WMTS_VERSIONS
@@ -433,10 +443,7 @@ class WMSLayer(SpatialLayerMixin, Resource):
         if tmx is None:
             return
 
-        request_fn = self._request_fn(layer, layer_identifier, tmx.identifier)
-
         tmx_res = tmx.scale_denom * mpi
-
         tile_width_m = tmx_res * tmx.tile_width
         tile_height_m = tmx_res * tmx.tile_height
 
@@ -445,22 +452,52 @@ class WMSLayer(SpatialLayerMixin, Resource):
         min_row = math.floor((tmx.top - ymax) / tile_height_m)
         max_row = math.floor((tmx.top - ymin) / tile_height_m)
 
+        # Request only tiles that exist in the tile matrix
+        fetch_min_col = max(min_col, 0)
+        fetch_max_col = min(max_col, tmx.matrix_width - 1)
+        fetch_min_row = max(min_row, 0)
+        fetch_max_row = min(max_row, tmx.matrix_height - 1)
+        if fetch_min_col > fetch_max_col or fetch_min_row > fetch_max_row:
+            return
+
         width = (max_col - min_col + 1) * tmx.tile_width
         height = (max_row - min_row + 1) * tmx.tile_height
 
-        img = None
-        for col in range(min_col, max_col + 1):
-            for row in range(min_row, max_row + 1):
-                if 0 <= col < tmx.matrix_width and 0 <= row < tmx.matrix_height:
-                    response = request_fn(row, col)
-                    sub_img = _handle_image_response(response)
-                    if sub_img is not None:
-                        if img is None:
-                            img = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+        url_builder = self._wmts_url_builder(layer, layer_identifier, tmx.identifier)
+        req_kw = self._wmts_request_kwargs()
 
-                        paste_x = (col - min_col) * tmx.tile_width
-                        paste_y = (row - min_row) * tmx.tile_height
-                        img.paste(sub_img, (paste_x, paste_y))
+        tiles = TileFetcher.instance().iter_tiles(
+            url_builder,
+            xmin=fetch_min_col,
+            xmax=fetch_max_col,
+            ymin=fetch_min_row,
+            ymax=fetch_max_row,
+            insecure=self.connection.insecure,
+            req_kw=req_kw,
+        )
+
+        img = None
+        try:
+            # Closing cancels the remaining requests if a tile fails to decode
+            with closing(tiles):
+                for tile in tiles:
+                    tile_image = _wmts_tile_image(tile)
+                    if tile_image is None:
+                        continue
+
+                    if img is None:
+                        img = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+
+                    x, y = tile.position
+                    paste_x = (fetch_min_col + x - min_col) * tmx.tile_width
+                    paste_y = (fetch_min_row + y - min_row) * tmx.tile_height
+                    img.paste(tile_image, (paste_x, paste_y))
+        except UnexpectedStatusError as exc:
+            code, msg = _extract_wms_error(exc.content)
+            if (message := _wms_error_message(code, msg)) is not None:
+                raise ExternalServiceError(message, data=exc.data) from exc
+            raise
+
         if img is None:
             return
 
@@ -476,37 +513,60 @@ class WMSLayer(SpatialLayerMixin, Resource):
         img = img.resize(size)
         return img
 
-    def _request_fn(
-        self, layer: WMTSLayer, layer_identifier: str, tmx: str
-    ) -> Callable[[int, int], requests.Response]:
-        if self.imgformat in layer.url_template:
-            url_template = layer.url_template[self.imgformat]
+    def _wmts_url_builder(
+        self, layer: WMTSLayer, layer_identifier: str, tile_matrix: str
+    ) -> Callable[[int, int], tuple[str, dict]]:
+        # The builder runs in the fetcher worker thread, capture plain values only
+        imgformat = self.imgformat
+        style = layer.style_default
+        tmx_set_identifier = layer.tmx_set_identifier
 
-            def request_fn(tilerow, tilecol):
+        if imgformat in layer.url_template:
+            url_template = layer.url_template[imgformat]
+
+            def build(col: int, row: int) -> tuple[str, dict]:
                 url = url_template.format(
-                    TileMatrixSet=layer.tmx_set_identifier,
-                    TileMatrix=tmx,
-                    TileRow=tilerow,
-                    TileCol=tilecol,
+                    TileMatrixSet=tmx_set_identifier,
+                    TileMatrix=tile_matrix,
+                    TileRow=row,
+                    TileCol=col,
                     Layer=layer_identifier,
-                    Style=layer.style_default,
+                    Style=style,
                 )
-                return self.connection.request_wms_url(url)
+                return url, {}
 
-        else:
-            query = {
-                "layer": self.wmslayers,
-                "style": layer.style_default,
-                "format": self.imgformat,
-                "tilematrixset": layer.tmx_set_identifier,
-                "tilematrix": tmx,
-            }
+            return build
 
-            def request_fn(tilerow, tilecol):
-                q = dict(tilerow=tilerow, tilecol=tilecol, **query)
-                return self.connection.request_wms("GetTile", q)
+        base_url = self.connection.request_base_url("GetTile")
+        connection_version = self.connection.version
+        query = dict(
+            layer=self.wmslayers,
+            style=style,
+            format=imgformat,
+            tilematrixset=tmx_set_identifier,
+            tilematrix=tile_matrix,
+        )
 
-        return request_fn
+        def build(col: int, row: int) -> tuple[str, dict]:
+            tile_query = dict(query, tilerow=row, tilecol=col)
+            return _build_wms_url(base_url, connection_version, "GetTile", tile_query), {}
+
+        return build
+
+    def _wmts_request_kwargs(self) -> dict:
+        from .component import WMSClientComponent
+
+        comp = WMSClientComponent.current()
+        connection = self.connection
+
+        headers = dict(comp.headers)
+        if connection.referer:
+            headers["Referer"] = connection.referer
+
+        kwargs: dict = dict(timeout=comp.options["timeout"].total_seconds(), headers=headers)
+        if connection.username and connection.password:
+            kwargs["auth"] = (connection.username, connection.password)
+        return kwargs
 
     def render_image(self, extent, size):
         if self.remote_srs.id == self.srs.id:
@@ -559,6 +619,26 @@ class WMSLayerSerializer(Serializer, resource=WMSLayer):
     vendor_params = VendorParamsAttr(read=ResourceScope.read, write=ResourceScope.update)
     srs = SRelationship(read=ResourceScope.read, write=ResourceScope.update)
     remote_srs = SRelationship(read=ResourceScope.read, write=ResourceScope.update)
+
+
+def _wmts_tile_image(tile: Tile) -> Image.Image | None:
+    if tile.data is None:
+        return None
+    try:
+        img = Image.open(BytesIO(tile.data))
+    except OSError as exc:
+        code, msg = _extract_wms_error(tile.data)
+        if (message := _wms_error_message(code, msg)) is not None:
+            raise ExternalServiceError(
+                message, data=dict(status_code=200, content_type=tile.content_type)
+            ) from exc
+        raise ExternalServiceError(
+            gettext("Image processing error."),
+            detail=gettextf("Response Content-Type is {}.")(tile.content_type),
+        ) from exc
+    if img.mode != "RGBA":
+        img = img.convert("RGBA")
+    return img
 
 
 def _handle_image_response(response: requests.Response) -> Image.Image | None:

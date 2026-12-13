@@ -31,7 +31,7 @@ from nextgisweb.resource import (
     SResource,
 )
 
-from .tile_fetcher import TileFetcher
+from . import tile_fetcher
 from .util import SCHEME, crop_box, render_zoom
 
 Base.depends_on("resource")
@@ -72,7 +72,6 @@ class TMSConnection(Resource):
         return params
 
     def get_tiles(self, layer_name, zoom, xmin, xmax, ymin, ymax):
-        tile_fetcher = TileFetcher.instance()
         return tile_fetcher.get_tiles(self, layer_name, zoom, xmin, xmax, ymin, ymax)
 
 
