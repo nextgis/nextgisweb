@@ -44,6 +44,10 @@ const DropdownPlugins = observer(
         destroyOnHidden
         open
         placement="bottomRight"
+        align={{
+          offset: [0, 0],
+          overflow: { adjustX: true, adjustY: true, shiftY: true },
+        }}
         popupRender={(menu) => (
           <div
             className="dropdown-content"
