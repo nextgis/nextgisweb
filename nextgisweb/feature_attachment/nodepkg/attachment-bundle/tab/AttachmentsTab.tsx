@@ -14,7 +14,7 @@ import {
   Tag,
   Tooltip,
 } from "@nextgisweb/gui/antd";
-import { formatSize } from "@nextgisweb/gui/util";
+import { downloadBlob, formatSize } from "@nextgisweb/gui/util";
 import { route, routeURL } from "@nextgisweb/pyramid/api";
 import { useAbortController } from "@nextgisweb/pyramid/hook/useAbortController";
 import { gettext } from "@nextgisweb/pyramid/i18n";
@@ -236,13 +236,7 @@ const ButtonBulkLoad = ({ layerAttachments }: ButtonBulkLoadProps) => {
       responseType: "blob",
     });
 
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.setAttribute("download", "feature-attachments.zip");
-    link.style.visibility = "hidden";
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    downloadBlob(blob, "feature-attachments.zip");
 
     setLoading(false);
   };
