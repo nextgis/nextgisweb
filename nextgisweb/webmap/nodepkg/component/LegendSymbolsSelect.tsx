@@ -13,5 +13,14 @@ const options = [
 ];
 
 export function LegendSymbolsSelect(props: SelectProps) {
-  return <Select options={options} placeholder={msgPlaceholder} {...props} />;
+  return (
+    <Select
+      {...props}
+      options={[{ value: "default", label: msgPlaceholder }, ...options]}
+      value={props.value ?? "default"}
+      onChange={(value, option) =>
+        props.onChange?.(value === "default" ? null : value, option)
+      }
+    />
+  );
 }
