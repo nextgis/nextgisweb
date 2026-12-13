@@ -69,6 +69,10 @@ export const getPermalink = ({
 
   if (annot) {
     params["annot"] = annot;
+    params.annot_filter = Object.entries(display.annotationsManager.filter)
+      .filter(([, visible]) => visible)
+      .map(([category]) => category)
+      .join(",");
   }
 
   const queryString = new URLSearchParams(params).toString();

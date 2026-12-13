@@ -226,6 +226,8 @@ const SharePanel = observer<PanelPluginWidgetProps>(({ store, display }) => {
   }, [
     display.map.started,
     display.treeStore.deepTreeStamp,
+    display.annotationsManager.visibleMode,
+    display.annotationsManager.filter,
     display.map.activeBasemapKey,
     display.map.adapter,
     display.map.mapMode,

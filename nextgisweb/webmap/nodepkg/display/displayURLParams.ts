@@ -50,4 +50,5 @@ export const displayURLParams = new UrlParams<DisplayURLParams>({
     parse: (val) => (typeof val === "string" ? val.split(",") : []),
   },
   linkMainMap: {},
+  annot_filter: {},
 });
