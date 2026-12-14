@@ -1,60 +1,60 @@
-#: api.py:89
+#: api.py:95
 msgid "Table (%s) not found in schema (%s)."
 msgstr "Таблица (%s) не найдена в схеме (%s)."
 
-#: api.py:158
+#: api.py:164
 msgid "PostGIS layer {} not found!"
 msgstr "Слой PostGIS {} не найден!"
 
-#: api.py:182
+#: api.py:190
 msgid "PostGIS connection {} not found!"
 msgstr "Соединение PostGIS {} не найдено!"
 
-#: diagnostics.py:104
+#: diagnostics.py:106
 msgid "Got an unexpected error."
 msgstr "Возникла неожиданная ошибка."
 
-#: diagnostics.py:162
+#: diagnostics.py:165
 msgid "PostgreSQL connection"
 msgstr "Подключение к PostgreSQL"
 
-#: diagnostics.py:168
+#: diagnostics.py:172
 msgid "Host name resolution failed: {}."
 msgstr "Не удалось выполнить разрешение имени: {}."
 
-#: diagnostics.py:190
+#: diagnostics.py:193
 msgid "Failed to connect to the database."
 msgstr "Не удалось подключиться к базе данных."
 
-#: diagnostics.py:194
+#: diagnostics.py:197
 msgid "Connected to the database."
 msgstr "Подключение к базе данных выполнено."
 
-#: diagnostics.py:197
+#: diagnostics.py:200
 msgid "Executed {} query."
 msgstr "Выполнен запрос {}."
 
-#: diagnostics.py:200
+#: diagnostics.py:203
 msgid "PostgreSQL version {}."
 msgstr "Версия PostgreSQL {}."
 
-#: diagnostics.py:205
+#: diagnostics.py:208
 msgid "SSL is used."
 msgstr "SSL используется."
 
-#: diagnostics.py:205
+#: diagnostics.py:208
 msgid "SSL is not used."
 msgstr "SSL не используется."
 
-#: diagnostics.py:221
+#: diagnostics.py:224
 msgid "The statement_timeout startup parameter is supported."
 msgstr "Параметр подключения statement_timeout поддерживается сервером."
 
-#: diagnostics.py:225
+#: diagnostics.py:228
 msgid "The statement_timeout startup parameter is not supported."
 msgstr "Параметр подключения statement_timeout не поддерживается сервером."
 
-#: diagnostics.py:234
+#: diagnostics.py:237
 msgid "PostGIS extension"
 msgstr "Расширение PostGIS"
 
@@ -78,139 +78,139 @@ msgstr "Количество систем координат: {}."
 msgid "Layer table"
 msgstr "Таблица слоя"
 
-#: diagnostics.py:302
+#: diagnostics.py:304
 msgid "Table not found."
 msgstr "Таблица не найдена."
 
-#: diagnostics.py:304
+#: diagnostics.py:306
 msgid "Table found, table type is {}."
 msgstr "Таблица найдена, тип таблицы {}."
 
-#: diagnostics.py:322
+#: diagnostics.py:324
 msgid "{} privilege is present."
 msgstr "Привилегия {} присутствует."
 
-#: diagnostics.py:324 diagnostics.py:326
+#: diagnostics.py:326 diagnostics.py:328
 msgid "{} privilege is absent."
 msgstr "Привилегия {} отсутствует."
 
-#: diagnostics.py:329
+#: diagnostics.py:331
 msgid "Number of records: {}."
 msgstr "Количество записей: {}."
 
-#: diagnostics.py:332
+#: diagnostics.py:334
 msgid "ID or geometry column isn't set."
 msgstr "Не установлена колонка ID или геометрии."
 
-#: diagnostics.py:339 nodepkg/layer-widget/LayerWidget.tsx:20
+#: diagnostics.py:341 nodepkg/layer-widget/LayerWidget.tsx:20
 msgid "ID column"
 msgstr "Поле ID"
 
-#: diagnostics.py:344 diagnostics.py:417
+#: diagnostics.py:348 diagnostics.py:431
 msgid "Column not found."
 msgstr "Колонка не найдена."
 
-#: diagnostics.py:349
+#: diagnostics.py:353
 msgid "Column found, but has non-integer type - {}."
 msgstr "Колонка найдена, но имеет не целочисленный тип - {}."
 
-#: diagnostics.py:351 diagnostics.py:430
+#: diagnostics.py:355 diagnostics.py:444
 msgid "Column found, type is {}."
 msgstr "Колонка найдена, тип {}."
 
-#: diagnostics.py:356
+#: diagnostics.py:360
 msgid "Column is the primary key."
 msgstr "Колонка является первичным ключем."
 
-#: diagnostics.py:359
+#: diagnostics.py:363
 msgid "Column is not the primary key."
 msgstr "Колонка не является первичным ключем."
 
-#: diagnostics.py:368
+#: diagnostics.py:373
 msgid "Column can be NULL."
 msgstr "Колонка может быть NULL."
 
-#: diagnostics.py:373
+#: diagnostics.py:378
 msgid "NULL values in the column."
 msgstr "В колонке найдены значения NULL."
 
-#: diagnostics.py:375
+#: diagnostics.py:380
 msgid "No NULL values in the column."
 msgstr "Значений NULL в колонке не найдено."
 
-#: diagnostics.py:377
+#: diagnostics.py:382
 msgid "Column cannot be NULL."
 msgstr "Колонка не может быть NULL."
 
-#: diagnostics.py:381
+#: diagnostics.py:386
 msgid "Unique index not found."
 msgstr "Уникальный индекс не найден."
 
-#: diagnostics.py:383
+#: diagnostics.py:388
 msgid "Unique index found."
 msgstr "Уникальный индекс найден."
 
-#: diagnostics.py:399
+#: diagnostics.py:404
 msgid "Non-unique values in the column."
 msgstr "В колонке есть не уникальные значения."
 
-#: diagnostics.py:401
+#: diagnostics.py:406
 msgid "All values are unique."
 msgstr "Все значения уникальны."
 
-#: diagnostics.py:406
+#: diagnostics.py:411
 msgid "Column is auto-incrementable."
 msgstr "Колонка авто-инкрементируемая."
 
-#: diagnostics.py:408
+#: diagnostics.py:413
 msgid "Column isn't auto-incrementable."
 msgstr "Колонка не авто-инкрементируемая."
 
-#: diagnostics.py:412 nodepkg/layer-widget/LayerWidget.tsx:21
+#: diagnostics.py:417 nodepkg/layer-widget/LayerWidget.tsx:21
 msgid "Geometry column"
 msgstr "Поле геометрии"
 
-#: diagnostics.py:427
+#: diagnostics.py:441
 msgid "Column found, but has an incompatible type - {}."
 msgstr "Колонка найдена, но имеет несовместимый тип - {}."
 
-#: diagnostics.py:433
+#: diagnostics.py:447
 msgid "Geometry SRID mismatch."
 msgstr "SRID геометрий не соответствуют."
 
-#: diagnostics.py:448
+#: diagnostics.py:463
 msgid "Failed to reproject extent to SRID {}."
 msgstr "Не удалось перепроецировать охват в SRID {}."
 
-#: diagnostics.py:455
+#: diagnostics.py:470
 msgid "Extent (SRID {}): {}."
 msgstr "Охват (SRID {}): {}."
 
-#: diagnostics.py:459
+#: diagnostics.py:474
 msgid "Field columns"
 msgstr "Колонки полей"
 
-#: diagnostics.py:465
+#: diagnostics.py:481
 msgid "Column of field '{}' not found."
 msgstr "Колонка поля '{}' не найдена."
 
-#: diagnostics.py:474
+#: diagnostics.py:490
 msgid "Column of field '{}' found, but has an incompatible type - {}."
 msgstr "Колонка поля '{}' найдена, но имеет несовместимый тип - {}."
 
-#: diagnostics.py:480
+#: diagnostics.py:496
 msgid "Column of field '{}' found, type is {}."
 msgstr "Колонка поля '{}' найдена, тип {}."
 
-#: exception.py:9
+#: exception.py:10
 msgid "External database error"
 msgstr "Ошибка внешней базы данных"
 
-#: exception.py:10
+#: exception.py:11
 msgid "An error occurred while accessing the external database."
 msgstr "Произошла ошибка при доступе к внешней базе данных."
 
-#: exception.py:13
+#: exception.py:14
 msgid ""
 "PostgreSQL error code: {}. An explanation of the error code can be found "
 "here: https://www.postgresql.org/docs/current/errcodes-appendix.html. "
@@ -220,83 +220,79 @@ msgstr ""
 "https://www.postgresql.org/docs/current/errcodes-appendix.html. "
 "Дополнительные сведения могут быть доступны в журналах внешней базы данных."
 
-#: model.py:81 nodepkg/layer-widget/LayerWidget.tsx:67
+#: model.py:79 nodepkg/layer-widget/LayerWidget.tsx:67
 msgid "Point"
 msgstr "Точка"
 
-#: model.py:82 nodepkg/layer-widget/LayerWidget.tsx:68
+#: model.py:80 nodepkg/layer-widget/LayerWidget.tsx:68
 msgid "Line"
 msgstr "Линия"
 
-#: model.py:83 nodepkg/layer-widget/LayerWidget.tsx:69
+#: model.py:81 nodepkg/layer-widget/LayerWidget.tsx:69
 msgid "Polygon"
 msgstr "Полигон"
 
-#: model.py:84 nodepkg/layer-widget/LayerWidget.tsx:70
+#: model.py:82 nodepkg/layer-widget/LayerWidget.tsx:70
 msgid "Multipoint"
 msgstr "Мультиточка"
 
-#: model.py:85 nodepkg/layer-widget/LayerWidget.tsx:71
+#: model.py:83 nodepkg/layer-widget/LayerWidget.tsx:71
 msgid "Multiline"
 msgstr "Мультилиния"
 
-#: model.py:86 nodepkg/layer-widget/LayerWidget.tsx:72
+#: model.py:84 nodepkg/layer-widget/LayerWidget.tsx:72
 msgid "Multipolygon"
 msgstr "Мультиполигон"
 
-#: model.py:87 nodepkg/layer-widget/LayerWidget.tsx:73
+#: model.py:85 nodepkg/layer-widget/LayerWidget.tsx:73
 msgid "Point Z"
 msgstr "Точка Z"
 
-#: model.py:88 nodepkg/layer-widget/LayerWidget.tsx:74
+#: model.py:86 nodepkg/layer-widget/LayerWidget.tsx:74
 msgid "Line Z"
 msgstr "Линия Z"
 
-#: model.py:89 nodepkg/layer-widget/LayerWidget.tsx:75
+#: model.py:87 nodepkg/layer-widget/LayerWidget.tsx:75
 msgid "Polygon Z"
 msgstr "Полигон Z"
 
-#: model.py:90 nodepkg/layer-widget/LayerWidget.tsx:76
+#: model.py:88 nodepkg/layer-widget/LayerWidget.tsx:76
 msgid "Multipoint Z"
 msgstr "Мультиточка Z"
 
-#: model.py:91 nodepkg/layer-widget/LayerWidget.tsx:77
+#: model.py:89 nodepkg/layer-widget/LayerWidget.tsx:77
 msgid "Multiline Z"
 msgstr "Мультилиния Z"
 
-#: model.py:92 nodepkg/layer-widget/LayerWidget.tsx:78
+#: model.py:90 nodepkg/layer-widget/LayerWidget.tsx:78
 msgid "Multipolygon Z"
 msgstr "Мультиполигон Z"
 
-#: model.py:138 nodepkg/connection-widget/ConnectionWidget.tsx:89
+#: model.py:175 nodepkg/connection-widget/ConnectionWidget.tsx:99
 msgid "PostGIS connection"
 msgstr "Соединение PostGIS"
 
-#: model.py:227
+#: model.py:264
 msgid "Cannot connect to the database!"
 msgstr "Невозможно подключиться к базе данных!"
 
-#: model.py:264 nodepkg/layer-widget/LayerWidget.tsx:224
+#: model.py:302 nodepkg/layer-widget/LayerWidget.tsx:224
 msgid "PostGIS layer"
 msgstr "Слой PostGIS"
 
-#: model.py:324
+#: model.py:362
 msgid "Table '%(table)s' not found!"
 msgstr "Таблица '%(table)s' не найдена!"
 
-#: model.py:343
+#: model.py:381
 msgid "SRID missing in geometry_columns table! You should specify it manually."
 msgstr "SRID отсутствует в таблице geometry_columns! Необходимо указать SRID вручную."
 
-#: model.py:348
+#: model.py:386
 msgid "0 is an invalid SRID."
 msgstr "SRID не может быть равен 0."
 
-#: model.py:356
-msgid "SRID in geometry_columns table does not match specified!"
-msgstr "SRID в таблице geometry_columns не соответствует указанному!"
-
-#: model.py:368
+#: model.py:396
 msgid ""
 "Geometry type missing in geometry_columns table! You should specify it "
 "manually."
@@ -304,45 +300,41 @@ msgstr ""
 "Тип геометрии отсутствует в таблице geometry_columns! Необходимо указать тип "
 "геометрии вручную."
 
-#: model.py:380
-msgid "Geometry type in geometry_columns table does not match specified!"
-msgstr "Тип геометрии в таблице geometry_columns не соответствует указанному!"
-
-#: model.py:391
+#: model.py:411
 msgid "To use column as ID it should have integer type!"
 msgstr ""
 "Для использования поля в качестве идентификатора оно должно иметь "
 "целочисленный тип!"
 
-#: model.py:440 model.py:445
+#: model.py:460 model.py:465
 msgid "Column '%(column)s' not found!"
 msgstr "Поле '%(column)s' не найдено!"
 
-#: model.py:451 nodepkg/layer-widget/LayerWidget.tsx:23
+#: model.py:471 nodepkg/layer-widget/LayerWidget.tsx:23
 msgid "Geometry type"
 msgstr "Тип геометрии"
 
-#: nodepkg/connection-widget/ConnectionWidget.tsx:35
+#: nodepkg/connection-widget/ConnectionWidget.tsx:36
 msgid "Host"
 msgstr "Сервер"
 
-#: nodepkg/connection-widget/ConnectionWidget.tsx:40
+#: nodepkg/connection-widget/ConnectionWidget.tsx:41
 msgid "Port"
 msgstr "Порт"
 
-#: nodepkg/connection-widget/ConnectionWidget.tsx:51
+#: nodepkg/connection-widget/ConnectionWidget.tsx:52
 msgid "SSL mode"
 msgstr "Режим SSL"
 
-#: nodepkg/connection-widget/ConnectionWidget.tsx:63
+#: nodepkg/connection-widget/ConnectionWidget.tsx:64
 msgid "User"
 msgstr "Пользователь"
 
-#: nodepkg/connection-widget/ConnectionWidget.tsx:69
+#: nodepkg/connection-widget/ConnectionWidget.tsx:70
 msgid "Password"
 msgstr "Пароль"
 
-#: nodepkg/connection-widget/ConnectionWidget.tsx:79
+#: nodepkg/connection-widget/ConnectionWidget.tsx:80
 msgid "Database"
 msgstr "База данных"
 
@@ -406,6 +398,6 @@ msgstr "Обновить определения из базы данных"
 msgid "Diagnostics"
 msgstr "Диагностика"
 
-#: view.py:47
+#: view.py:37
 msgid "PostGIS diagnostics"
 msgstr "Диагностика PostGIS"
