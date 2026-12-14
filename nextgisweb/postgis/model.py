@@ -209,7 +209,7 @@ class PostgisConnection(Resource):
             if engine._credhash == credhash:
                 return engine
             else:
-                del comp._engine[self.id]
+                comp._engine.pop(self.id).dispose()
 
         connect_timeout = int(comp.options["connect_timeout"].total_seconds())
         statement_timeout_ms = int(comp.options["statement_timeout"].total_seconds()) * 1000

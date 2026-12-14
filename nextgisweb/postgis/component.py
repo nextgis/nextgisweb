@@ -9,6 +9,11 @@ class PostgisComponent(Component):
         super().initialize()
         self._engine = dict()
 
+    def dispose_engines(self):
+        for engine in self._engine.values():
+            engine.dispose()
+        self._engine.clear()
+
     def setup_pyramid(self, config):
         from . import api, view
 

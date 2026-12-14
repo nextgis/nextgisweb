@@ -170,7 +170,14 @@ def engine(creds):
         username=creds["username"],
         password=creds["password"],
     )
-    return sa.create_engine(
+    # NullPool keeps the engine from holding on to connections after the test
+    # that uses it is finished.
+    engine = sa.create_engine(
         engine_url,
         connect_args={"options": "-c lock_timeout=100ms"},
+        poolclass=sa.pool.NullPool,
     )
+    try:
+        yield engine
+    finally:
+        engine.dispose()
