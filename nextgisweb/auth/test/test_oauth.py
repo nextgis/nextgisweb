@@ -731,7 +731,13 @@ def group_register():
 
 @pytest.mark.parametrize(
     "setup_oauth",
-    [{"oauth.server.sync": True, "oauth.server.type": "nextgisid"}],
+    [
+        {
+            "oauth.server.sync": True,
+            "oauth.server.type": "nextgisid",
+            "oauth.server.base_url": "http://oauth",
+        }
+    ],
     indirect=True,
 )
 def test_oauth_sync_register(group_register, ngw_env, server_response_mock):
