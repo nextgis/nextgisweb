@@ -5,7 +5,13 @@ from msgspec import Meta
 
 from nextgisweb.lib.apitype import ContentType
 
-from nextgisweb.pyramid.tomb import Configurator, FileResponse, HTTPNotFound, Request, Response
+from nextgisweb.pyramid.tomb import (
+    Configurator,
+    HTTPNotFound,
+    Request,
+    Response,
+    UnsafeFileResponse,
+)
 from nextgisweb.resource import ResourceScope
 
 from .component import SVGMarkerLibraryComponent
@@ -24,7 +30,7 @@ def file_download(
 
     if (svg_marker := resource.find_svg_marker(name)) is None:
         raise HTTPNotFound()
-    return FileResponse(svg_marker.path, content_type="image/svg+xml", request=request)
+    return UnsafeFileResponse(svg_marker.path, content_type="image/svg+xml", request=request)
 
 
 def export(resource, request: Request) -> Annotated[Response, ContentType("application/zip")]:
