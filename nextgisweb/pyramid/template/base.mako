@@ -75,7 +75,20 @@
     ${include_head | n}
 </head>
 
-<body>
+
+<body
+    %if (mr := request.matched_route):
+        data-ngw-route-name="${mr.name}"
+    %endif
+    %if ( \
+        obj is not UNDEFINED \
+        and (obj_cls := getattr(type(obj), "identity", None)) \
+        and (obj_id := getattr(obj, "id", None)) is not None \
+    ):
+        data-ngw-context-cls="${obj_cls}"
+        data-ngw-context-id="${obj_id}"
+    %endif
+>
     %if not effective_custom_layout:
         <%
             lclasses = ["ngw-pyramid-layout"]
