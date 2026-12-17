@@ -192,6 +192,7 @@ export async function styleToWebmapItem({
     Object.assign(plugin, {
       "@nextgisweb/webmap/plugin/feature-layer": true,
       "@nextgisweb/webmap/plugin/layer-filter": true,
+      "@nextgisweb/webmap/plugin/layer-photo": { has_photos: true },
     });
   }
 
