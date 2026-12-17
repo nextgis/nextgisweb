@@ -6,11 +6,11 @@ msgstr "Тайлы"
 msgid "Image"
 msgstr "Изображение"
 
-#: api.py:491
+#: api.py:496
 msgid "Unknown panorama provider '{}'."
 msgstr "Неизвестный провайдер панорам '{}'."
 
-#: api.py:493
+#: api.py:498
 msgid "API key for panorama provider '{}' is required."
 msgstr "Для провайдера панорам '{}' API ключ обязателен."
 
@@ -53,7 +53,7 @@ msgstr "Клонировать"
 msgid "Resource group"
 msgstr "Группа ресурсов"
 
-#: nodepkg/clone-webmap/CloneWebmap.tsx:78 nodepkg/items-widget/ItemsWidget.tsx:39
+#: nodepkg/clone-webmap/CloneWebmap.tsx:78 nodepkg/items-widget/ItemsWidget.tsx:48
 msgid "Display name"
 msgstr "Наименование"
 
@@ -94,11 +94,11 @@ msgstr "Отключена"
 msgid "Open full map"
 msgstr "Открыть карту целиком"
 
-#: nodepkg/display/Display.ts:326
+#: nodepkg/display/Display.ts:332
 msgid "Object not found"
 msgstr "Объект не найден"
 
-#: nodepkg/display/Display.ts:327
+#: nodepkg/display/Display.ts:333
 msgid "Object from URL parameters not found"
 msgstr "Объект из параметров строки запроса не найден"
 
@@ -170,66 +170,80 @@ msgstr "Порядок рисования по умолчанию"
 msgid "Group members have errors"
 msgstr "Ошибка в участниках группы"
 
-#: nodepkg/items-widget/ItemsWidget.tsx:40
+#: nodepkg/items-widget/ItemsWidget.tsx:49
 msgid "Expanded"
 msgstr "Развернута"
 
-#: nodepkg/items-widget/ItemsWidget.tsx:41
+#: nodepkg/items-widget/ItemsWidget.tsx:50
 msgid "Exclusive"
 msgstr "Взаимоисключающая"
 
-#: nodepkg/items-widget/ItemsWidget.tsx:42
+#: nodepkg/items-widget/ItemsWidget.tsx:51
 msgid "Enabled"
 msgstr "Включен"
 
-#: nodepkg/items-widget/ItemsWidget.tsx:43
+#: nodepkg/items-widget/ItemsWidget.tsx:52
 #: nodepkg/plugin/layer-identifiable/LayerIdentifiablePlugin.tsx:26
 msgid "Identifiable"
 msgstr "Идентифицируемый"
 
-#: nodepkg/items-widget/ItemsWidget.tsx:44
+#: nodepkg/items-widget/ItemsWidget.tsx:53
 msgid "Resource"
 msgstr "Ресурс"
 
-#: nodepkg/items-widget/ItemsWidget.tsx:45
+#: nodepkg/items-widget/ItemsWidget.tsx:54
 #: nodepkg/layer-opacity-slider/LayerOpacitySlider.tsx:8
-#: nodepkg/map-component/control/OpacityControl.tsx:8
+#: nodepkg/map-component/control/OpacityControl.tsx:9
 msgid "Opacity"
 msgstr "Непрозрачность"
 
-#: nodepkg/items-widget/ItemsWidget.tsx:46
+#: nodepkg/items-widget/ItemsWidget.tsx:55
 msgid "Min scale"
 msgstr "Мин. масштаб"
 
-#: nodepkg/items-widget/ItemsWidget.tsx:47
+#: nodepkg/items-widget/ItemsWidget.tsx:56
 msgid "Max scale"
 msgstr "Макс. масштаб"
 
-#: nodepkg/items-widget/ItemsWidget.tsx:48
+#: nodepkg/items-widget/ItemsWidget.tsx:57
 msgid "Adapter"
 msgstr "Адаптер"
 
-#: nodepkg/items-widget/ItemsWidget.tsx:49
+#: nodepkg/items-widget/ItemsWidget.tsx:58
 msgid "Layer"
 msgstr "Слой"
 
-#: nodepkg/items-widget/ItemsWidget.tsx:50
+#: nodepkg/items-widget/ItemsWidget.tsx:59
 msgid "Group"
 msgstr "Группа"
 
-#: nodepkg/items-widget/ItemsWidget.tsx:51
+#: nodepkg/items-widget/ItemsWidget.tsx:60
+#: nodepkg/panel/layers/LayersDropdown.tsx:105
+msgid "Collapse all"
+msgstr "Свернуть всё"
+
+#: nodepkg/items-widget/ItemsWidget.tsx:61
+#: nodepkg/panel/layers/LayersDropdown.tsx:111
+msgid "Expand all"
+msgstr "Развернуть всё"
+
+#: nodepkg/items-widget/ItemsWidget.tsx:62
+msgid "Group expansion"
+msgstr "Разворачивание групп"
+
+#: nodepkg/items-widget/ItemsWidget.tsx:63
 msgid "Edit draw order"
 msgstr "Изменить порядок рисования"
 
-#: nodepkg/items-widget/ItemsWidget.tsx:52
+#: nodepkg/items-widget/ItemsWidget.tsx:64
 msgid "Customize draw order"
 msgstr "Настроить порядок рисования"
 
-#: nodepkg/items-widget/ItemsWidget.tsx:53
+#: nodepkg/items-widget/ItemsWidget.tsx:65
 msgid "Use current map scale"
 msgstr "Использовать текущий масштаб карты"
 
-#: nodepkg/items-widget/ItemsWidget.tsx:314 nodepkg/panel/layers/plugin.tsx:15
+#: nodepkg/items-widget/ItemsWidget.tsx:429 nodepkg/panel/layers/plugin.tsx:15
 msgid "Layers"
 msgstr "Слои"
 
@@ -582,23 +596,23 @@ msgstr "Н/Д"
 msgid "Identify"
 msgstr "Идентификация"
 
-#: nodepkg/panel/layers/LayersDropdown.tsx:87
+#: nodepkg/panel/layers/LayersDropdown.tsx:91
 msgid "Zoom to all layers"
 msgstr "Увеличить до всех слоев"
 
-#: nodepkg/panel/layers/LayersDropdown.tsx:93
+#: nodepkg/panel/layers/LayersDropdown.tsx:97
 msgid "Hide all layers"
 msgstr "Скрыть все слои"
 
-#: nodepkg/panel/layers/LayersDropdown.tsx:101
+#: nodepkg/panel/layers/LayersDropdown.tsx:117
 msgid "Reset layers"
 msgstr "Восстановить исходное состояние"
 
-#: nodepkg/panel/layers/LayersDropdown.tsx:112
+#: nodepkg/panel/layers/LayersDropdown.tsx:128
 msgid "Add layers"
 msgstr "Добавить слои"
 
-#: nodepkg/panel/layers/LayersDropdown.tsx:118
+#: nodepkg/panel/layers/LayersDropdown.tsx:134
 #: nodepkg/panel/layers/useAddItem.tsx:114
 msgid "Add group"
 msgstr "Добавить группу"
@@ -619,11 +633,11 @@ msgstr "Добавить"
 msgid "Cancel"
 msgstr "Отменить"
 
-#: nodepkg/panel/print/PrintMapExport/PrintMapExport.tsx:145
+#: nodepkg/panel/print/PrintMapExport/PrintMapExport.tsx:151
 msgid "Print"
 msgstr "Печать"
 
-#: nodepkg/panel/print/PrintMapExport/PrintMapExport.tsx:150
+#: nodepkg/panel/print/PrintMapExport/PrintMapExport.tsx:156
 msgid "Save as"
 msgstr "Сохранить как"
 
@@ -828,72 +842,72 @@ msgstr "Выберите панели"
 msgid "None"
 msgstr "Нет"
 
-#: nodepkg/panel/share/SharePanel.tsx:299
+#: nodepkg/panel/share/SharePanel.tsx:301
 msgid "Active panel"
 msgstr "Активная панель"
 
-#: nodepkg/panel/share/SharePanel.tsx:331
+#: nodepkg/panel/share/SharePanel.tsx:333
 msgid "The map link copied to clipboard."
 msgstr "Ссылка на карту скопирована в буфер обмена."
 
-#: nodepkg/panel/share/SharePanel.tsx:334
+#: nodepkg/panel/share/SharePanel.tsx:336
 msgid "Copy link"
 msgstr "Копировать ссылку"
 
-#: nodepkg/panel/share/SharePanel.tsx:368
+#: nodepkg/panel/share/SharePanel.tsx:370
 msgid "Optional fragment label"
 msgstr "Необязательное название фрагмента"
 
-#: nodepkg/panel/share/SharePanel.tsx:376
+#: nodepkg/panel/share/SharePanel.tsx:378
 msgid "Embed code for your site"
 msgstr "Вставить карту на сайт"
 
-#: nodepkg/panel/share/SharePanel.tsx:378
+#: nodepkg/panel/share/SharePanel.tsx:380
 msgid "Map size:"
 msgstr "Размер карты:"
 
-#: nodepkg/panel/share/SharePanel.tsx:380
+#: nodepkg/panel/share/SharePanel.tsx:382
 msgid "Width, px"
 msgstr "Ширина, пикс."
 
-#: nodepkg/panel/share/SharePanel.tsx:388
+#: nodepkg/panel/share/SharePanel.tsx:390
 msgid "Height, px"
 msgstr "Высота, пикс."
 
-#: nodepkg/panel/share/SharePanel.tsx:394
+#: nodepkg/panel/share/SharePanel.tsx:396
 msgid "px"
 msgstr "px"
 
-#: nodepkg/panel/share/SharePanel.tsx:397
+#: nodepkg/panel/share/SharePanel.tsx:399
 msgid "Map tools"
 msgstr "Инструменты карты"
 
-#: nodepkg/panel/share/SharePanel.tsx:405 option/base.py:29
+#: nodepkg/panel/share/SharePanel.tsx:407 option/base.py:29
 msgid "Panels"
 msgstr "Панели"
 
-#: nodepkg/panel/share/SharePanel.tsx:420
+#: nodepkg/panel/share/SharePanel.tsx:422
 msgid "Link to main map"
 msgstr "Ссылка на основную карту"
 
-#: nodepkg/panel/share/SharePanel.tsx:428
+#: nodepkg/panel/share/SharePanel.tsx:430
 msgid "Generate events"
 msgstr "Генерация событий"
 
-#: nodepkg/panel/share/SharePanel.tsx:431
+#: nodepkg/panel/share/SharePanel.tsx:433
 msgid "Embed code"
 msgstr "Код для встраивания"
 
-#: nodepkg/panel/share/SharePanel.tsx:437
+#: nodepkg/panel/share/SharePanel.tsx:439
 msgid "The embed code copied to clipboard."
 msgstr "Код для встраивания скопирован в буфер обмена."
 
-#: nodepkg/panel/share/SharePanel.tsx:439
+#: nodepkg/panel/share/SharePanel.tsx:441
 msgid "Copy code"
 msgstr "Копировать код"
 
-#: nodepkg/panel/share/SharePanel.tsx:446 nodepkg/panel/share/SharePanel.tsx:450
-#: nodepkg/panel/share/SharePanel.tsx:458
+#: nodepkg/panel/share/SharePanel.tsx:448 nodepkg/panel/share/SharePanel.tsx:452
+#: nodepkg/panel/share/SharePanel.tsx:460
 msgid "Preview"
 msgstr "Предпросмотр"
 
@@ -909,7 +923,7 @@ msgstr "Google Street View"
 msgid "Yandex Panorama"
 msgstr "Яндекс Панорама"
 
-#: nodepkg/plugin/feature-layer/FeatureLayerPlugin.tsx:20
+#: nodepkg/plugin/feature-layer/FeatureLayerPlugin.tsx:19
 msgid "Feature table"
 msgstr "Таблица объектов"
 
@@ -952,7 +966,7 @@ msgstr "К ребрам"
 msgid "To intersections"
 msgstr "К пересечениям"
 
-#: nodepkg/plugin/layer-editor/ToolEditor.tsx:205
+#: nodepkg/plugin/layer-editor/ToolEditor.tsx:210
 msgid "Stop editing layer: {layer}"
 msgstr "Завершить редактирование слоя: {layer}"
 
@@ -1116,7 +1130,7 @@ msgctxt "editing"
 msgid "Disabled"
 msgstr "Отключено"
 
-#: nodepkg/settings-widget/SettingsWidget.tsx:193
+#: nodepkg/settings-widget/SettingsWidget.tsx:192
 msgid "Settings"
 msgstr "Настройки"
 
@@ -1345,11 +1359,11 @@ msgstr "га"
 msgid "ac"
 msgstr "акр"
 
-#: nodepkg/webmap-feature-grid-tab/WebMapFeatureGridTab.tsx:29
+#: nodepkg/webmap-feature-grid-tab/WebMapFeatureGridTab.tsx:31
 msgid "Go to"
 msgstr "Перейти"
 
-#: nodepkg/webmap-feature-grid-tab/WebMapFeatureGridTab.tsx:182
+#: nodepkg/webmap-feature-grid-tab/WebMapFeatureGridTab.tsx:172
 msgid "Selected feature has no geometry"
 msgstr "Выбранный объект не имеет геометрии"
 

@@ -1,5 +1,7 @@
 import type { IObservableArray } from "mobx";
-import type { ReactNode } from "react";
+import type { ReactNode, RefObject } from "react";
+
+import type { ActionToolbarRenderProps } from "../action-toolbar";
 
 import type { ComplexTreeEnvironment } from "./ComplexTree";
 
@@ -23,6 +25,15 @@ export interface FocusTableAction<
   danger?: boolean;
   tooltip?: string;
   callback: (ctx: C, env: E) => void;
+  component?: (props: FocusTableActionComponentProps<C, E>) => ReactNode;
+}
+
+export interface FocusTableActionComponentProps<
+  C,
+  E = ComplexTreeEnvironment<NonNullable<C>>,
+> extends ActionToolbarRenderProps {
+  context: C;
+  environmentRef: RefObject<E>;
 }
 
 export type FocusTableActions<

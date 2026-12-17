@@ -16,6 +16,8 @@ import { useAddItem } from "./useAddItem";
 
 import MoreVertIcon from "@nextgisweb/icon/material/more_vert/outline";
 import RestoreIcon from "@nextgisweb/icon/material/settings_backup_restore/outline";
+import CollapseAllIcon from "@nextgisweb/icon/material/unfold_less/outline";
+import ExpandAllIcon from "@nextgisweb/icon/material/unfold_more/outline";
 import VisibilityOffIcon from "@nextgisweb/icon/material/visibility_off/outline";
 import ZoomInMapIcon from "@nextgisweb/icon/material/zoom_in_map/outline";
 
@@ -80,6 +82,8 @@ export const LayersDropdown = observer(({ display }: { display: Display }) => {
     }
   };
 
+  const groups = treeStore.filter({ type: "group" });
+
   const menuItems: MenuProps["items"] = [
     {
       key: "zoomToAllLayers",
@@ -95,6 +99,23 @@ export const LayersDropdown = observer(({ display }: { display: Display }) => {
       onClick: hideAllLayers,
     },
 
+    ...(groups.length
+      ? [
+          {
+            key: "collapseAllGroups",
+            icon: <CollapseAllIcon />,
+            label: gettext("Collapse all"),
+            onClick: () => treeStore.setExpanded([]),
+          },
+          {
+            key: "expandAllGroups",
+            icon: <ExpandAllIcon />,
+            label: gettext("Expand all"),
+            onClick: () =>
+              treeStore.setExpanded(groups.map((group) => group.id)),
+          },
+        ]
+      : []),
     {
       key: "restoreLayers",
       icon: <RestoreIcon />,
