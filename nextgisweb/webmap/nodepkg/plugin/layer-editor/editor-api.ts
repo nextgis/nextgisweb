@@ -4,12 +4,12 @@ import type { Geometry } from "ol/geom";
 import type { GeometryLayout, Type as OlGeometryType } from "ol/geom/Geometry";
 import type VectorSource from "ol/source/Vector";
 
+import { getFeatureLayer } from "@nextgisweb/feature-layer/feature-changes";
 import {
   getOlGeometryType,
   getOlLayout,
 } from "@nextgisweb/feature-layer/util/geometry-types";
 import { route } from "@nextgisweb/pyramid/api";
-import type { Display } from "@nextgisweb/webmap/display";
 import type { TreeLayerStore } from "@nextgisweb/webmap/store/tree-store/TreeItemStore";
 
 import type { FeatureToSave } from "./type";
@@ -129,31 +129,11 @@ function getFeaturesToSave({
   return featuresToSave;
 }
 
-async function patchFeaturesOnServer({
-  resourceId,
-  features,
-}: {
-  resourceId: number;
-  features: FeatureToSave[];
-}): Promise<void> {
-  if (resourceId === null || !features || features.length < 1) return;
-
-  await route("feature_layer.feature.collection", {
-    id: resourceId,
-  }).patch({
-    // @ts-expect-error TODO: define patch payload for feature_layer.feature.collection
-    json: features,
-    query: { dt_format: "iso" },
-  });
-}
-
 export async function saveChanges({
   item,
   source,
-  display,
 }: {
   item: TreeLayerStore;
-  display: Display;
   source: VectorSource;
 }): Promise<void> {
   const resourceId = item.layerId;
@@ -162,7 +142,7 @@ export async function saveChanges({
     resourceId,
   });
 
-  await patchFeaturesOnServer({ resourceId, features });
+  if (!features.length) return;
 
-  display.reloadLayer(item);
+  await getFeatureLayer(resourceId).patch(features, { dt_format: "iso" });
 }

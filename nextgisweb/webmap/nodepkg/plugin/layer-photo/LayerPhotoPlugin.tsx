@@ -1,17 +1,13 @@
-import { lazy } from "react";
+import { lazy, useEffect } from "react";
 
+import { onFeatureChange } from "@nextgisweb/feature-layer/feature-changes";
 import { gettext, gettextf } from "@nextgisweb/pyramid/i18n";
-import topic from "@nextgisweb/webmap/compat/topic";
 import { PhotoStore } from "@nextgisweb/webmap/photo/PhotoStore";
 import type {
   TreeItemStore,
   TreeLayerStore,
 } from "@nextgisweb/webmap/store/tree-store/TreeItemStore";
-import type {
-  PluginMenuItem,
-  PluginParams,
-  PluginState,
-} from "@nextgisweb/webmap/type";
+import type { PluginMenuItem, PluginState } from "@nextgisweb/webmap/type";
 import type { WebMapPhotoTabProps } from "@nextgisweb/webmap/webmap-photo-tab/WebMapPhotoTab";
 
 import { PluginBase } from "../PluginBase";
@@ -28,20 +24,20 @@ interface LayerPhotoPluginConfig {
   has_photos: boolean;
 }
 
+function PhotoChanges({ plugin }: { plugin: LayerPhotoPlugin }) {
+  useEffect(() => {
+    return onFeatureChange((layerId, change) => {
+      plugin.findLayerStore(layerId)?.applyChanges(change);
+    });
+  }, [plugin]);
+
+  return null;
+}
+
 export class LayerPhotoPlugin extends PluginBase {
   photoStore = new PhotoStore();
 
-  constructor(params: PluginParams) {
-    super(params);
-    topic.subscribe(
-      "feature.updated",
-      ({ resourceId, featureId }: { resourceId: number; featureId: number }) =>
-        this.findLayerStore(resourceId)?.updateFeature(featureId)
-    );
-    topic.subscribe("/webmap/feature-table/refresh", (resourceId: number) =>
-      this.findLayerStore(resourceId)?.load()
-    );
-  }
+  renderMap = () => <PhotoChanges plugin={this} />;
 
   getPluginState(nodeData: TreeLayerStore): PluginState<TreeLayerStore> {
     const base = super.getPluginState(nodeData);
@@ -67,7 +63,7 @@ export class LayerPhotoPlugin extends PluginBase {
     return this.photoStore.getLayer({ layerId, hasPhotos: config.has_photos });
   }
 
-  private findLayerStore(layerId: number) {
+  findLayerStore(layerId: number) {
     const item = this.display.treeStore
       .filter({ type: "layer", layerId })
       .find((i) => i.plugin[this.identity]);

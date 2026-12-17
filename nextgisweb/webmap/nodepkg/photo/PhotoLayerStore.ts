@@ -1,9 +1,11 @@
 import { action, computed, observableRef } from "mobx";
 
 import type { FeatureAttachment } from "@nextgisweb/feature-attachment/type";
+import type { FeatureChange } from "@nextgisweb/feature-layer/feature-changes";
 import type { FeatureItem } from "@nextgisweb/feature-layer/type";
 import { route } from "@nextgisweb/pyramid/api";
 import { ServerResponseError } from "@nextgisweb/pyramid/api/error";
+import { resourceAttrItem } from "@nextgisweb/resource/api/resource-attr";
 
 const photoQuery = {
   geom: false,
@@ -51,9 +53,9 @@ export class PhotoLayerStore {
     new Map();
 
   private loadController?: AbortController;
-  private featureUpdateListeners = new Set<(featureId?: number) => void>();
   private featureControllers = new Map<number, AbortController>();
   private activeCount = 0;
+  private hasPendingChanges = false;
 
   constructor({ layerId, hasPhotos }: PhotoLayerStoreOptions) {
     this.layerId = layerId;
@@ -87,15 +89,36 @@ export class PhotoLayerStore {
     this.transforms = next;
   }
 
-  async load() {
+  private refresh() {
+    this.hasPendingChanges = true;
+    this.load();
+  }
+
+  @action
+  private async load() {
     this.loadController?.abort();
-    this.abortFeatureUpdates();
+    this.abortFeaturePhotoRequests();
     const ctrl = new AbortController();
     this.loadController = ctrl;
     const { signal } = ctrl;
 
-    this.setLoading(true);
+    const active = this.activeCount > 0;
+    this.setLoading(active);
     try {
+      if (!active) {
+        this.knownHasPhotos = this.hasPhotos;
+        this.photos = undefined;
+        const item = await resourceAttrItem({
+          resource: this.layerId,
+          attributes: [["feature_attachment.has_images"]],
+          signal,
+        });
+        if (!signal.aborted) {
+          this.setKnownHasPhotos(!!item?.get("feature_attachment.has_images"));
+        }
+        return;
+      }
+
       const features = await route(
         "feature_layer.feature.collection",
         this.layerId
@@ -105,10 +128,13 @@ export class PhotoLayerStore {
       });
       if (signal.aborted) return;
       this.setPhotos(features.flatMap(getPhotosFromFeature));
-      this.notifyFeatureUpdate();
     } catch (err) {
       if (signal.aborted) return;
-      this.setError(err);
+      if (active) {
+        this.setError(err);
+      } else {
+        reportError(err);
+      }
     } finally {
       if (this.loadController === ctrl) {
         this.loadController = undefined;
@@ -117,19 +143,29 @@ export class PhotoLayerStore {
     }
   }
 
-  abortLoad() {
-    if (!this.loadController) return;
-    this.loadController.abort();
-    this.loadController = undefined;
-    this.setLoading(false);
-  }
+  @action
+  applyChanges(change: FeatureChange) {
+    if (change.type !== "delete" && change.geometryOnly) return;
 
-  async updateFeature(featureId: number) {
-    if (this.loadController) {
-      this.load();
-      return;
+    if (this.photos && !this.loadController) {
+      if (change.type === "delete") {
+        const removed = new Set(change.featureIds);
+        for (const id of removed) this.featureControllers.get(id)?.abort();
+        this.photos = this.photos.filter(
+          (photo) => !removed.has(photo.featureId)
+        );
+        return;
+      }
+      if (this.activeCount && change.type === "update") {
+        this.reloadFeaturePhotos(change.featureId);
+        return;
+      }
     }
 
+    this.refresh();
+  }
+
+  private async reloadFeaturePhotos(featureId: number) {
     this.featureControllers.get(featureId)?.abort();
     const ctrl = new AbortController();
     this.featureControllers.set(featureId, ctrl);
@@ -144,13 +180,13 @@ export class PhotoLayerStore {
         signal,
       });
       if (signal.aborted) return;
-      this.applyFeaturePhotos(featureId, getPhotosFromFeature(feature));
+      this.replaceFeaturePhotos(featureId, getPhotosFromFeature(feature));
     } catch (err) {
       if (signal.aborted) return;
       if (err instanceof ServerResponseError && err.status_code === 404) {
-        this.applyFeaturePhotos(featureId, []);
+        this.replaceFeaturePhotos(featureId, []);
       } else if (this.photos) {
-        this.load();
+        this.refresh();
       }
     } finally {
       if (this.featureControllers.get(featureId) === ctrl) {
@@ -166,33 +202,16 @@ export class PhotoLayerStore {
 
   deactivate() {
     this.activeCount = Math.max(0, this.activeCount - 1);
-    if (this.activeCount === 0) this.abortLoad();
-  }
+    if (this.activeCount) return;
 
-  subscribeFeatureUpdate(listener: (featureId?: number) => void) {
-    this.featureUpdateListeners.add(listener);
-    return () => {
-      this.featureUpdateListeners.delete(listener);
-    };
-  }
-
-  private applyFeaturePhotos(featureId: number, featurePhotos: Photo[]) {
-    if (this.photos) {
-      this.replaceFeaturePhotos(featureId, featurePhotos);
-    } else if (featurePhotos.length > 0) {
-      this.setKnownHasPhotos(true);
-    } else if (this.knownHasPhotos) {
-      this.load();
-      return;
+    if (this.hasPendingChanges || this.featureControllers.size) {
+      this.refresh();
+    } else {
+      this.loadController?.abort();
     }
-    this.notifyFeatureUpdate(featureId);
   }
 
-  private notifyFeatureUpdate(featureId?: number) {
-    this.featureUpdateListeners.forEach((listener) => listener(featureId));
-  }
-
-  private abortFeatureUpdates() {
+  private abortFeaturePhotoRequests() {
     this.featureControllers.forEach((ctrl) => ctrl.abort());
     this.featureControllers.clear();
   }
@@ -208,11 +227,13 @@ export class PhotoLayerStore {
 
   @action
   private setKnownHasPhotos(value: boolean) {
+    this.hasPendingChanges = false;
     this.knownHasPhotos = value;
   }
 
   @action
   private setPhotos(photos: Photo[]) {
+    this.hasPendingChanges = false;
     this.photos = photos;
   }
 

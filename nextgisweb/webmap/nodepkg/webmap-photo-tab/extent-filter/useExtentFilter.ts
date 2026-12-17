@@ -1,8 +1,9 @@
 import type { Extent } from "ol/extent";
 import WKT from "ol/format/WKT";
 import type Geometry from "ol/geom/Geometry";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
+import { useFeatureLayer } from "@nextgisweb/feature-layer/feature-changes";
 import { route } from "@nextgisweb/pyramid/api";
 import { useAbortController } from "@nextgisweb/pyramid/hook";
 import type { Display } from "@nextgisweb/webmap/display";
@@ -48,18 +49,18 @@ export function useExtentFilter({
     return ids;
   }, [enabled, extent, geometries]);
 
-  const clear = useCallback(() => {
-    abort();
+  const clear = () => {
+    if (!geometries) abort();
     setEnabled(false);
     setExtent(undefined);
-  }, [abort]);
+  };
 
   useEffect(() => {
     if (!enabled) return;
     return map.adapter.subscribeMoveEnd(() => setExtent(map.getExtent()));
   }, [map, enabled]);
 
-  const loadGeometries = useCallback(async () => {
+  const loadGeometries = async () => {
     abort();
     const signal = makeSignal();
 
@@ -87,20 +88,24 @@ export function useExtentFilter({
       setGeometries(next);
     } catch {
       if (!signal.aborted) {
+        setGeometries(undefined);
         onError();
         clear();
       }
     }
-  }, [abort, clear, layerId, makeSignal, map, onError, srs]);
+  };
 
-  useEffect(
-    () =>
-      store.subscribeFeatureUpdate(() => {
+  useFeatureLayer(layerId, {
+    onChange: (change) => {
+      if (change.type !== "delete" && change.geometryChanged === false) return;
+      if (enabled) {
+        loadGeometries();
+      } else {
+        abort();
         setGeometries(undefined);
-        if (enabled) loadGeometries();
-      }),
-    [enabled, loadGeometries, store]
-  );
+      }
+    },
+  });
 
   const toggle = () => {
     if (enabled) {

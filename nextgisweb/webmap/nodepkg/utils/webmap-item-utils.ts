@@ -1,5 +1,6 @@
 import { route } from "@nextgisweb/pyramid/api";
 import { resourceAttrItem } from "@nextgisweb/resource/api/resource-attr";
+import type { Attributes } from "@nextgisweb/resource/api/resource-attr";
 import { hasExportPermission } from "@nextgisweb/resource/util/hasExportPermission";
 import type { Display } from "@nextgisweb/webmap/display";
 import type { TreeStore } from "@nextgisweb/webmap/store";
@@ -176,13 +177,23 @@ export async function styleToWebmapItem({
   const vectorLayer = !!(layerItem.feature_layer || layerItem.vector_layer);
 
   if (vectorLayer || layerItem.raster_layer) {
+    const attributes: Attributes = [
+      ["resource.has_permission", "data.read"],
+      ["resource.has_permission", "data.write"],
+    ];
+    if (vectorLayer) {
+      attributes.push(["feature_attachment.has_images"]);
+    }
+
     const resourceItem = await resourceAttrItem({
       resource: parentId,
-      attributes: [
-        ["resource.has_permission", "data.read"],
-        ["resource.has_permission", "data.write"],
-      ],
+      attributes,
     });
+    if (vectorLayer) {
+      plugin["@nextgisweb/webmap/plugin/layer-photo"] = {
+        has_photos: !!resourceItem.get("feature_attachment.has_images"),
+      };
+    }
     if (hasExportPermission(resourceItem)) {
       plugin["@nextgisweb/webmap/plugin/layer-export"] = {};
     }
@@ -192,7 +203,6 @@ export async function styleToWebmapItem({
     Object.assign(plugin, {
       "@nextgisweb/webmap/plugin/feature-layer": true,
       "@nextgisweb/webmap/plugin/layer-filter": true,
-      "@nextgisweb/webmap/plugin/layer-photo": { has_photos: true },
     });
   }
 
