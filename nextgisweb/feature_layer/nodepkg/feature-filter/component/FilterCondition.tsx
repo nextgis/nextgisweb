@@ -5,7 +5,7 @@ import type { Dayjs } from "dayjs";
 import { observer } from "mobx-react-lite";
 import { useMemo } from "react";
 
-import { Button, Flex, Select, Space } from "@nextgisweb/gui/antd";
+import { Button, Select, Space } from "@nextgisweb/gui/antd";
 import { RemoveIcon } from "@nextgisweb/gui/icon";
 import { gettext } from "@nextgisweb/pyramid/i18n";
 
@@ -30,11 +30,10 @@ import {
   selectValueToFieldRef,
 } from "../util/field-ref";
 
+import { FieldLabel } from "./FieldLabel";
 import { FilterValueInput } from "./FilterValueInput";
 
 import DragHandleIcon from "@nextgisweb/icon/material/drag_indicator";
-import TagIcon from "@nextgisweb/icon/material/tag";
-import ViewColumnIcon from "@nextgisweb/icon/material/view_column";
 
 const msgDeleteCondition = gettext("Delete condition");
 
@@ -57,12 +56,6 @@ export type ValueInput =
   | null
   | Dayjs
   | Array<string | number>;
-
-type FieldOption = {
-  label: string;
-  value: string;
-  isVirtual: boolean;
-};
 
 const getOperatorsForField = (field?: ResolvedFieldRef) => {
   if (!field) return OPERATORS;
@@ -98,9 +91,8 @@ export const FilterCondition = observer(
     const fieldOptions = useMemo(
       () =>
         availableFields.map((field) => ({
-          label: field.label,
+          label: <FieldLabel label={field.label} datatype={field.datatype} />,
           value: fieldRefToSelectValue(field.ref),
-          isVirtual: field.isVirtual,
         })),
       [availableFields]
     );
@@ -179,13 +171,6 @@ export const FilterCondition = observer(
       store.deleteCondition(condition.id);
     };
 
-    const renderFieldOption = ({ label, isVirtual }: FieldOption) => (
-      <Flex gap="small" align="center">
-        {isVirtual ? <TagIcon /> : <ViewColumnIcon />}
-        {label}
-      </Flex>
-    );
-
     const dropTargetClassName = isDropTarget ? "drop-target" : "";
 
     return (
@@ -201,12 +186,9 @@ export const FilterCondition = observer(
           <Select
             value={fieldRefToSelectValue(condition.field)}
             onChange={handleFieldChange}
-            style={{ width: 150 }}
+            style={{ width: 200 }}
             placeholder={msgSelectField}
             options={fieldOptions}
-            optionRender={(option) =>
-              renderFieldOption(option.data as FieldOption)
-            }
           />
 
           <Select
