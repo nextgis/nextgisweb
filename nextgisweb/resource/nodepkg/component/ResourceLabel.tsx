@@ -10,16 +10,22 @@ import "./ResourceLabel.less";
 
 export interface ResourceLabelProps {
   cls?: ResourceCls;
+  icon?: string;
   resourceId?: number;
   label: ReactNode;
 }
 
-export function ResourceLabel({ cls, label, resourceId }: ResourceLabelProps) {
+export function ResourceLabel({
+  cls,
+  icon,
+  label,
+  resourceId,
+}: ResourceLabelProps) {
   return (
     <div className="ngw-resource-resource-label">
-      {cls && (
+      {(cls || icon) && (
         <span className="icon">
-          <ResourceIcon identity={cls} />
+          <ResourceIcon identity={cls} icon={icon} />
         </span>
       )}
       <span className="label">{label}</span>

@@ -104,6 +104,7 @@ export function ResourceSelect<V extends number = number>({
           <ResourceLabel
             label={e.label}
             cls={resource?.resource.cls}
+            icon={resource?.resource.icon}
             resourceId={!hideGoto ? value : undefined}
           />
         )}
