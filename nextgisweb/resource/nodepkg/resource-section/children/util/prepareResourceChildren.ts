@@ -36,6 +36,7 @@ export async function prepareResourceChildren({
   for (const it of attrItems) {
     const cls = it.get("resource.cls");
     const displayName = it.get("resource.display_name");
+    const icon = it.get("resource.icon");
     const ownerUser = it.get("resource.owner_user");
     const creationDate = it.get("resource.creation_date");
 
@@ -45,6 +46,7 @@ export async function prepareResourceChildren({
       displayName,
       creationDate,
       clsDisplayName: resources[cls].label,
+      icon,
       ownerUserDisplayName:
         ownerUser !== undefined ? userNames.get(ownerUser.id) : `#${ownerUser}`,
       it,

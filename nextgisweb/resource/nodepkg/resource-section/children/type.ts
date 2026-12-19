@@ -19,6 +19,7 @@ export interface ChildrenResource<
   resourceId: number;
   displayName: string;
   clsDisplayName?: string;
+  icon?: string;
   creationDate?: string;
   ownerUserDisplayName?: string;
 

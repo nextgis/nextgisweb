@@ -1,6 +1,7 @@
 import type { SVGProps } from "react";
 
 import { SvgIcon } from "@nextgisweb/gui/svg-icon";
+import { resourceIconId } from "@nextgisweb/resource/blueprint";
 import type { ResourceCls } from "@nextgisweb/resource/type/api";
 
 import MAllowIcon from "@nextgisweb/icon/material/check_circle/fill";
@@ -10,7 +11,7 @@ export function ResourceIcon({
   identity,
   ...props
 }: SVGProps<SVGSVGElement> & { identity?: ResourceCls }) {
-  return <SvgIcon icon={"rescls-" + identity} {...props} />;
+  return <SvgIcon icon={resourceIconId(identity || "resource")} {...props} />;
 }
 
 export function AllowIcon(props: SVGProps<SVGSVGElement>) {

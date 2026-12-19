@@ -31,9 +31,9 @@ const SvgIconTest = () => {
         renderItem={({ cls, label }) => (
           <List.Item>
             <List.Item.Meta
-              avatar={<SvgIcon icon={`rescls-${cls}`} />}
+              avatar={<SvgIcon icon={blueprint.resourceIconId(cls)} />}
               title={label}
-              description={`<SvgIcon icon="rescls-${cls}" />`}
+              description={`<SvgIcon icon="${blueprint.resourceIconId(cls)}" />`}
             />
           </List.Item>
         )}
