@@ -107,7 +107,7 @@ def install(
     npkgs = dict(chain(*[scan_for_nodepkgs(cid, cpath) for cid, cpath in cpaths.items()]))
 
     package_json: dict[str, dict | str | bool] = {"private": True}
-    package_json["packageManager"] = "pnpm@12.22.0"
+    package_json["packageManager"] = "pnpm@12.23.0"
     package_json["engines"] = {"node": ">=22.0.0"}
     package_json["nextgisweb"] = nextgisweb = {}
 
