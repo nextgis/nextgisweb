@@ -42,13 +42,14 @@ class WorkdirMixin(Component, mixin=True):
     def workdir_cleanup(self):
         logger.info("Cleaning up %s working directory...", self.__class__.__name__)
 
-        deleted_symlinks = deleted_ovr = deleted_bytes = 0
-        kept_symlinks = kept_ovr = kept_bytes = 0
+        deleted_symlinks = deleted_ovr = deleted_aux = deleted_bytes = 0
+        kept_symlinks = kept_ovr = kept_aux = kept_bytes = 0
 
         workdir = _workdir_path(self)
         for dirpath, dirnames, filenames in os.walk(workdir, topdown=False):
             relist = False
             overviews = []
+            aux_xmls = []
 
             for fn in filenames:
                 fullfn = Path(dirpath) / fn
@@ -64,6 +65,8 @@ class WorkdirMixin(Component, mixin=True):
                         relist = True
                         deleted_symlinks += 1
                         deleted_bytes += size
+                elif fn.endswith(".aux.xml"):
+                    aux_xmls.append(fullfn)
 
             for fullfn in overviews:
                 size = fullfn.stat().st_size
@@ -76,6 +79,18 @@ class WorkdirMixin(Component, mixin=True):
                     deleted_ovr += 1
                     deleted_bytes += size
 
+            for fullfn in aux_xmls:
+                size = fullfn.stat().st_size
+                base = fullfn.with_name(fullfn.name[: -len(".aux.xml")])
+                if base.exists():
+                    kept_aux += 1
+                    kept_bytes += size
+                else:
+                    fullfn.unlink()
+                    relist = True
+                    deleted_aux += 1
+                    deleted_bytes += size
+
             if dirpath != normpath(workdir) and (
                 (not relist and len(filenames) == 0 and len(dirnames) == 0)
                 or len(os.listdir(dirpath)) == 0
@@ -83,16 +98,18 @@ class WorkdirMixin(Component, mixin=True):
                 os.rmdir(dirpath)
 
         logger.info(
-            "Deleted: %d symlinks, %d raster overviews (%d bytes)",
+            "Deleted: %d symlinks, %d raster overviews, %d aux.xml (%d bytes)",
             deleted_symlinks,
             deleted_ovr,
+            deleted_aux,
             deleted_bytes,
         )
 
         logger.info(
-            "Preserved: %d symlinks, %d raster overviews (%d bytes)",
+            "Preserved: %d symlinks, %d raster overviews, %d aux.xml (%d bytes)",
             kept_symlinks,
             kept_ovr,
+            kept_aux,
             kept_bytes,
         )
 
