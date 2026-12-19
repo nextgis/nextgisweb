@@ -149,11 +149,11 @@ def test_grammar_expr_kinds_allowed_without_allowlist(expression):
         ("src.a ~ 'x.*'", "Operator '~' is not allowed"),
         ("src.a ~* 'x.*'", "Operator '~*' is not allowed"),
         ("src.a !~ 'x.*'", "Operator '!~' is not allowed"),
-        ("src.a SIMILAR TO 'x'", "Operator 'AEXPR_SIMILAR' is not allowed"),
-        ("src.a = ANY(ARRAY[1, 2])", "Operator 'AEXPR_OP_ANY' is not allowed"),
-        ("EXISTS (SELECT 1)", "Node 'SubLink' is not allowed"),
-        ("src.id IN (SELECT 1)", "Node 'SubLink' is not allowed"),
-        ("src.a = (SELECT 1)", "Node 'SubLink' is not allowed"),
+        ("src.a SIMILAR TO 'x'", "Unsupported operator"),
+        ("src.a = ANY(ARRAY[1, 2])", "Unsupported operator"),
+        ("EXISTS (SELECT 1)", "Unsupported construct"),
+        ("src.id IN (SELECT 1)", "Unsupported construct"),
+        ("src.a = (SELECT 1)", "Unsupported construct"),
         ("id > 30", "must be prefixed with 'src.'"),
         ("a.id > 30", "must be prefixed with 'src.'"),
         ("src.* = 1", "must be prefixed with 'src.'"),
@@ -167,6 +167,25 @@ def test_grammar_expr_kinds_allowed_without_allowlist(expression):
 def test_invalid(expression, message):
     with pytest.raises(ValidationError, match=re.escape(message)):
         validate_where_expression(expression, DEFAULT_WHERE_FUNCTIONS)
+
+
+@pytest.mark.parametrize(
+    "expression, offset",
+    (
+        ("unknown_func(src.a) = 1", 0),
+        ("  unknown_func(src.a) = 1", 2),
+        ("src.a ~ 'x'", 6),
+        ("src.id IN (SELECT 1)", 7),
+        ("src.a = )", 8),
+        ("'unterminated", 0),
+        ("src.a = 1 -- comment", 10),
+        ("id > 30", 0),
+    ),
+)
+def test_error_offset(expression, offset):
+    with pytest.raises(ValidationError) as exc_info:
+        validate_where_expression(expression, DEFAULT_WHERE_FUNCTIONS)
+    assert exc_info.value.data["offset"] == offset
 
 
 def test_too_long():

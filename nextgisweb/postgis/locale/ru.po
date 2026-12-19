@@ -439,24 +439,52 @@ msgid "Filter expression (WHERE)"
 msgstr "Выражение фильтрации (WHERE)"
 
 #: where.py
-msgid "Node '{}' is not allowed in the WHERE expression."
-msgstr "Узел '{}' не допускается в выражении WHERE."
+msgid "Unsupported construct in the WHERE expression."
+msgstr "Неподдерживаемая конструкция в выражении WHERE."
+
+#: where.py
+msgid "Unsupported construct in the WHERE expression (position {})."
+msgstr "Неподдерживаемая конструкция в выражении WHERE (позиция {})."
+
+#: where.py
+msgid "Unsupported operator in the WHERE expression."
+msgstr "Неподдерживаемый оператор в выражении WHERE."
+
+#: where.py
+msgid "Unsupported operator in the WHERE expression (position {})."
+msgstr "Неподдерживаемый оператор в выражении WHERE (позиция {})."
 
 #: where.py
 msgid "Operator '{}' is not allowed in the WHERE expression."
 msgstr "Оператор '{}' не допускается в выражении WHERE."
 
 #: where.py
+msgid "Operator '{}' is not allowed in the WHERE expression (position {})."
+msgstr "Оператор '{}' не допускается в выражении WHERE (позиция {})."
+
+#: where.py
 msgid "Table columns in the WHERE expression must be prefixed with 'src.'."
 msgstr "Имена столбцов в выражении WHERE должны начинаться с префикса 'src.'."
+
+#: where.py
+msgid "Table columns in the WHERE expression must be prefixed with 'src.' (position {})."
+msgstr "Имена столбцов в выражении WHERE должны начинаться с префикса 'src.' (позиция {})."
 
 #: where.py
 msgid "Aggregate and window functions are not allowed in the WHERE expression."
 msgstr "Агрегатные и оконные функции не допускаются в выражении WHERE."
 
 #: where.py
+msgid "Aggregate and window functions are not allowed in the WHERE expression (position {})."
+msgstr "Агрегатные и оконные функции не допускаются в выражении WHERE (позиция {})."
+
+#: where.py
 msgid "Function '{}' is not allowed in the WHERE expression."
 msgstr "Функция '{}' не допускается в выражении WHERE."
+
+#: where.py
+msgid "Function '{}' is not allowed in the WHERE expression (position {})."
+msgstr "Функция '{}' не допускается в выражении WHERE (позиция {})."
 
 #: where.py
 msgid "WHERE expression is empty."
@@ -471,8 +499,16 @@ msgid "Comments are not allowed in the WHERE expression."
 msgstr "Комментарии не допускаются в выражении WHERE."
 
 #: where.py
+msgid "Comments are not allowed in the WHERE expression (position {})."
+msgstr "Комментарии не допускаются в выражении WHERE (позиция {})."
+
+#: where.py
 msgid "Invalid WHERE expression."
 msgstr "Некорректное выражение WHERE."
+
+#: where.py
+msgid "Invalid WHERE expression (position {})."
+msgstr "Некорректное выражение WHERE (позиция {})."
 
 #: where.py
 msgid "Only a single WHERE expression is allowed."

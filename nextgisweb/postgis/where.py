@@ -205,8 +205,34 @@ _FORBIDDEN_STMT_FIELDS = (
 _COMMENT_TOKENS = frozenset(("SQL_COMMENT", "C_COMMENT"))
 
 
-def _error(message: str, *args) -> ValidationError:
-    return ValidationError(message=gettextf(message)(*args))
+def _error(message: str, *args, offset: int | None = None) -> ValidationError:
+    """Build a validation error with a zero-based offset into the original expression."""
+    data = {"offset": offset} if offset is not None else {}
+    return ValidationError(message=gettextf(message)(*args), data=data)
+
+
+_PARSE_PREFIX = "SELECT 1 FROM src WHERE TRUE AND ("
+
+
+def _expr_offset(location: int | None, *, prefix_len: int = 0) -> int | None:
+    if location is None:
+        return None
+    value = location - prefix_len
+    return value if value >= 0 else None
+
+
+def _node_offset(node: ast.Node) -> int | None:
+    return _expr_offset(getattr(node, "location", None), prefix_len=len(_PARSE_PREFIX))
+
+
+_PG_ERROR_INDEX_RE = re.compile(r"at index (\d+)")
+
+
+def _pg_error_offset(exc: PgError, *, prefix_len: int = 0) -> int | None:
+    match = _PG_ERROR_INDEX_RE.search(str(exc))
+    if match is None:
+        return None
+    return _expr_offset(int(match.group(1)), prefix_len=prefix_len)
 
 
 def _walk(node) -> Iterator[ast.Node]:
@@ -219,9 +245,24 @@ def _walk(node) -> Iterator[ast.Node]:
             yield from _walk(item)
 
 
-def _check_function(name: str | None, allowed_functions: frozenset[str], used_functions: set[str]):
+def _check_function(
+    name: str | None,
+    allowed_functions: frozenset[str],
+    used_functions: set[str],
+    offset: int | None = None,
+):
     if name is None or name not in allowed_functions:
-        raise _error("Function '{}' is not allowed in the WHERE expression.", name or "UNKNOWN")
+        if offset is not None:
+            raise _error(
+                "Function '{}' is not allowed in the WHERE expression (position {}).",
+                name or "UNKNOWN",
+                offset + 1,
+                offset=offset,
+            )
+        raise _error(
+            "Function '{}' is not allowed in the WHERE expression.",
+            name or "UNKNOWN",
+        )
     used_functions.add(name)
 
 
@@ -232,26 +273,53 @@ def _validate_node(
     used_functions: set[str],
     used_operators: set[str],
 ):
+    offset = _node_offset(node)
+
     if type(node) not in _ALLOWED_NODES:
-        raise _error("Node '{}' is not allowed in the WHERE expression.", type(node).__name__)
+        if offset is not None:
+            raise _error(
+                "Unsupported construct in the WHERE expression (position {}).",
+                offset + 1,
+                offset=offset,
+            )
+        raise _error("Unsupported construct in the WHERE expression.")
 
     if isinstance(node, ast.A_Expr):
         kind = node.kind
         if kind not in _ALLOWED_EXPR_KINDS:
-            raise _error(
-                "Operator '{}' is not allowed in the WHERE expression.",
-                kind.name if kind is not None else "OPERATOR",
-            )
+            if offset is not None:
+                raise _error(
+                    "Unsupported operator in the WHERE expression (position {}).",
+                    offset + 1,
+                    offset=offset,
+                )
+            raise _error("Unsupported operator in the WHERE expression.")
 
         if kind == enums.A_Expr_Kind.AEXPR_NULLIF:
-            _check_function("nullif", allowed_functions, used_functions)
+            _check_function("nullif", allowed_functions, used_functions, offset)
         elif kind == enums.A_Expr_Kind.AEXPR_OP:
             name = node.name or ()
             if len(name) != 1:
-                raise _error("Operator '{}' is not allowed in the WHERE expression.", "OPERATOR")
+                if offset is not None:
+                    raise _error(
+                        "Unsupported operator in the WHERE expression (position {}).",
+                        offset + 1,
+                        offset=offset,
+                    )
+                raise _error("Unsupported operator in the WHERE expression.")
             op = name[0].sval
             if op not in allowed_operators:
-                raise _error("Operator '{}' is not allowed in the WHERE expression.", op)
+                if offset is not None:
+                    raise _error(
+                        "Operator '{}' is not allowed in the WHERE expression (position {}).",
+                        op,
+                        offset + 1,
+                        offset=offset,
+                    )
+                raise _error(
+                    "Operator '{}' is not allowed in the WHERE expression.",
+                    op,
+                )
             used_operators.add(op)
 
     elif isinstance(node, ast.ColumnRef):
@@ -262,28 +330,45 @@ def _validate_node(
             or not isinstance(fields[1], ast.String)
             or fields[0].sval != "src"
         ):
+            if offset is not None:
+                raise _error(
+                    "Table columns in the WHERE expression must be prefixed with 'src.' (position {}).",
+                    offset + 1,
+                    offset=offset,
+                )
             raise _error("Table columns in the WHERE expression must be prefixed with 'src.'.")
 
     elif isinstance(node, ast.FuncCall):
         if node.agg_star or node.agg_distinct or node.agg_filter or node.over:
+            if offset is not None:
+                raise _error(
+                    "Aggregate and window functions are not allowed in the WHERE expression (position {}).",
+                    offset + 1,
+                    offset=offset,
+                )
             raise _error("Aggregate and window functions are not allowed in the WHERE expression.")
 
         funcname = node.funcname or ()
         if len(funcname) != 1 or not isinstance(funcname[0], ast.String):
             raise _error(
                 "Function '{}' is not allowed in the WHERE expression.",
-                ".".join(str(n.sval) for n in funcname),
+                ".".join(str(getattr(n, "sval", "?")) for n in funcname),
+                offset=offset,
             )
-        _check_function(funcname[0].sval, allowed_functions, used_functions)
+        _check_function(funcname[0].sval, allowed_functions, used_functions, offset)
 
     elif isinstance(node, ast.CoalesceExpr):
-        _check_function("coalesce", allowed_functions, used_functions)
+        _check_function("coalesce", allowed_functions, used_functions, offset)
 
     elif isinstance(node, ast.MinMaxExpr):
-        _check_function(_MINMAX_FUNCTION_NAMES.get(node.op), allowed_functions, used_functions)
+        _check_function(
+            _MINMAX_FUNCTION_NAMES.get(node.op), allowed_functions, used_functions, offset
+        )
 
     elif isinstance(node, ast.SQLValueFunction):
-        _check_function(_SQL_VALUE_FUNCTION_NAMES.get(node.op), allowed_functions, used_functions)
+        _check_function(
+            _SQL_VALUE_FUNCTION_NAMES.get(node.op), allowed_functions, used_functions, offset
+        )
 
 
 def validate_where_expression(
@@ -291,27 +376,45 @@ def validate_where_expression(
     allowed_functions: Iterable[str],
     allowed_operators: Iterable[str] = DEFAULT_WHERE_OPERATORS,
 ) -> ValidatedWhere:
-    expression = expression.strip()
+    stripped = expression.strip()
 
-    if not expression:
+    if not stripped:
         raise _error("WHERE expression is empty.")
 
-    if len(expression) > MAX_WHERE_LENGTH:
+    if len(stripped) > MAX_WHERE_LENGTH:
         raise _error(
             "WHERE expression is too long, maximum length is {} characters.", MAX_WHERE_LENGTH
         )
 
     try:
         tokens = scan(expression)
-    except PgError:
+    except PgError as exc:
+        offset = _pg_error_offset(exc)
+        if offset is not None:
+            raise _error(
+                "Invalid WHERE expression (position {}).", offset + 1, offset=offset
+            ) from None
         raise _error("Invalid WHERE expression.") from None
 
-    if any(token.name in _COMMENT_TOKENS for token in tokens):
-        raise _error("Comments are not allowed in the WHERE expression.")
+    for token in tokens:
+        if token.name in _COMMENT_TOKENS:
+            offset = getattr(token, "start", None)
+            if offset is not None:
+                raise _error(
+                    "Comments are not allowed in the WHERE expression (position {}).",
+                    offset + 1,
+                    offset=offset,
+                )
+            raise _error("Comments are not allowed in the WHERE expression.")
 
     try:
-        parsed = parse_sql(f"SELECT 1 FROM src WHERE TRUE AND ({expression})")
-    except PgError:
+        parsed = parse_sql(f"{_PARSE_PREFIX}{expression})")
+    except PgError as exc:
+        offset = _pg_error_offset(exc, prefix_len=len(_PARSE_PREFIX))
+        if offset is not None:
+            raise _error(
+                "Invalid WHERE expression (position {}).", offset + 1, offset=offset
+            ) from None
         raise _error("Invalid WHERE expression.") from None
 
     if len(parsed) != 1:

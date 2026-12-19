@@ -128,7 +128,8 @@ def test_where_serializer(layer, ngw_webtest_app):
         json={"postgis_layer": {"where_expression": "src.id IN (SELECT 1)"}},
         status=422,
     )
-    assert "Node 'SubLink' is not allowed in the WHERE expression." in resp.json["message"]
+    assert "Unsupported construct" in resp.json["message"]
+    assert isinstance(resp.json["data"].get("offset"), int)
 
     ngw_webtest_app.put(
         url,
