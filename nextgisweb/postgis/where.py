@@ -186,20 +186,19 @@ _ALLOWED_NODES = frozenset(
     )
 )
 
-_FORBIDDEN_STMT_FIELDS = (
-    "distinctClause",
-    "intoClause",
-    "groupClause",
-    "havingClause",
-    "windowClause",
-    "valuesLists",
-    "sortClause",
-    "limitOffset",
-    "limitCount",
-    "lockingClause",
-    "withClause",
-    "larg",
-    "rarg",
+# Only these SelectStmt fields may carry meaningful values for our wrapped query.
+# Any other field must remain empty/default; this is safer than a blacklist when
+# pglast adds new statement fields.
+_STMT_ALLOWED_NONEMPTY_FIELDS = frozenset(
+    {
+        "all",
+        "fromClause",
+        "groupDistinct",
+        "limitOption",
+        "op",
+        "targetList",
+        "whereClause",
+    }
 )
 
 _COMMENT_TOKENS = frozenset(("SQL_COMMENT", "C_COMMENT"))
@@ -428,9 +427,13 @@ def validate_where_expression(
     if len(target_list) != 1 or not isinstance(target_list[0], ast.ResTarget):
         raise _error("Only a single WHERE expression is allowed.")
 
-    for name in _FORBIDDEN_STMT_FIELDS:
-        if getattr(stmt, name, None):
-            raise _error("Only a single WHERE expression is allowed.")
+    for name in stmt.__slots__:
+        if name in _STMT_ALLOWED_NONEMPTY_FIELDS:
+            continue
+        value = getattr(stmt, name)
+        if value is None or value is False or value == [] or value == ():
+            continue
+        raise _error("Only a single WHERE expression is allowed.")
 
     from_clause = stmt.fromClause or ()
     if (
