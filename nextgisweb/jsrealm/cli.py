@@ -66,6 +66,7 @@ def create_tsconfig(npkgs: dict[str, Path], *, debug: bool) -> None:
 @comp_cli.command()
 def install(
     self: UninitializedEnvCommand,
+    configure_only: bool = opt(False),
     watch: bool = opt(False),
     build: bool = opt(False),
     start: bool = opt(False),
@@ -75,11 +76,13 @@ def install(
     pyramid: PyramidComponent = inject.arg(),
     jsrealm: JSRealmComponent = inject.arg(),
 ) -> None:
-    """Setup JavaScript environment
+    """Set up JavaScript environment
 
+    :param configure_only: Configure the environment without running `pnpm install`
     :param watch: Start `pnpm run watch` after installation
     :param build: Start `pnpm run build` after installation
-    :param start: Start `pnpm run start` after installation"""
+    :param start: Start `pnpm run start` after installation
+    """
 
     from babel.messages.plurals import PLURALS
 
@@ -247,6 +250,9 @@ def install(
 
     pnpm_lockfile = Path("pnpm-lock.yaml")
     pnpm_lockfile_mtime = pnpm_lockfile.stat().st_mtime if pnpm_lockfile.exists() else None
+
+    if configure_only:
+        return
 
     check_call(
         ["pnpm", "install"],

@@ -1,4 +1,4 @@
-# // crater >= 2.4.0.dev0
+# // crater >= 2.4.0.dev7
 
 from pathlib import Path
 
@@ -15,16 +15,6 @@ class Package(PackageBase):
 def on_apt(event: AppImage.on_apt) -> None:
     event.add_rustup()
     event.add_chrome_for_testing()
-
-    event.package(
-        # uWSGI internal routing support
-        "libpcre2-8-0",
-        "libpcre2-dev",
-        # For msgfmt and development
-        "gettext",
-        # PDF to image conversion
-        "ghostscript",
-    )
 
 
 @AppImage.on_user_dir.handler
@@ -56,18 +46,5 @@ def on_virtualenv(event: AppImage.on_virtualenv) -> None:
 
     # Build native MVT encoder from source with a temporary Rust toolchain, which is removed in the
     # same layer. The toolchain version is pinned by rust-toolchain.toml.
-
     event.rust_configure()
-
     event.requirement("$CRATER_ROOT/package/nextgisweb/crate/mvt", prepend=True)
-
-    event.prologue(
-        "corepack enable --install-directory $CRATER_ROOT/bin pnpm",
-        "mkdir -p $CRATER_ROOT/.config/pnpm",
-        "echo 'symlinkedLockfileTargetDirs: [/]' > $CRATER_ROOT/.config/pnpm/config.yaml",
-    )
-
-    event.epilogue(
-        "ln -s package/nextgisweb/.prettierrc.cjs $CRATER_ROOT/",
-        "ln -s package/nextgisweb/eslint.config.ts $CRATER_ROOT/",
-    )
