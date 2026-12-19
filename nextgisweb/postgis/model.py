@@ -60,6 +60,16 @@ from nextgisweb.spatial_ref_sys import SRS
 
 from . import aggregation as postgis_aggregation
 from .exception import ExternalDatabaseError
+from .where import (
+    DEFAULT_WHERE_FUNCTIONS,
+    DEFAULT_WHERE_OPERATORS,
+    WHERE_FUNCTION_NAME_RE,
+    WHERE_OPERATOR_NAME_RE,
+    ValidatedWhere,
+    WhereAllowlist,
+    validate_where_cached,
+    validate_where_expression,
+)
 
 Base.depends_on("resource", "feature_layer")
 
@@ -108,18 +118,31 @@ class DBConnection:
         return self._conn.commit(*args, **kwargs)
 
 
-def calculate_extent(layer, where=None, geomcol=None):
-    tab = layer._sa_table(True)
+def _where_clause(layer) -> sa.ColumnElement[bool] | None:
+    validated = layer.validate_where()
+    if validated is None:
+        return None
 
-    # ty: ignore[invalid-argument-type]
-    where_geom_exist = not (where is None and geomcol is None) and len(where) > 0
-    geomcol = geomcol if where_geom_exist else tab.columns[layer.column_geom]
+    return sa.literal_column(f"({validated.expression})", type_=sa.Boolean)
+
+
+def calculate_extent(layer, where=None, geomcol=None):
+    tab = alias(layer._sa_table(True), name="src")
+
+    if where is None:
+        where = []
+        if (clause := _where_clause(layer)) is not None:
+            where.append(clause)
+
+    if geomcol is None:
+        geomcol = tab.columns[layer.column_geom]
+
+    has_where = len(where) > 0
 
     # TODO: Why do we use ST_SetSRID(ST_Force2D(...), ...) here?
     extent_fn = st_extent(st_transform(st_setsrid(st_force2d(geomcol), layer.geometry_srid), 4326))
 
-    if where_geom_exist:
-        # ty: ignore[not-iterable]
+    if has_where:
         bbox = sql.select(extent_fn).where(sql_and(True, *where)).label("bbox")
     else:
         bbox = extent_fn.label("bbox")
@@ -183,6 +206,7 @@ class PostgisConnection(Resource):
     port: Mapped[int | None] = mapped_column(sa.Integer)
     sslmode: Mapped[SSLMode | None] = mapped_column(saext.Enum(SSLMode))
     user_context: Mapped[bool] = mapped_column(sa.Boolean, default=False)
+    where_allowlist: Mapped[dict[str, list[str]] | None] = mapped_column(JSONB, default=dict)
 
     @classmethod
     def check_parent(cls, parent):
@@ -276,6 +300,51 @@ class SSLModeAttr(SColumn):
     ctypes = CRUTypes(SSLMode | None, SSLMode | None, SSLMode | None)
 
 
+def _normalize_where_names(
+    value: list[str] | None,
+    pattern: re.Pattern[str],
+    lowercase: bool,
+    is_function: bool,
+) -> list[str]:
+    result: set[str] = set()
+    for item in value or ():
+        if not isinstance(item, str):
+            if is_function:
+                raise ValidationError(gettext("WHERE function name must be a string!"))
+            raise ValidationError(gettext("WHERE operator name must be a string!"))
+        name = item.strip().lower() if lowercase else item.strip().upper()
+        if not name:
+            continue
+        if not pattern.fullmatch(name):
+            if is_function:
+                raise ValidationError(
+                    gettext("Invalid WHERE function name: %(name)s") % dict(name=item)
+                )
+            raise ValidationError(
+                gettext("Invalid WHERE operator name: %(name)s") % dict(name=item)
+            )
+        result.add(name)
+    return sorted(result)
+
+
+class WhereAllowlistAttr(SAttribute):
+    def get(self, srlzr: Serializer) -> WhereAllowlist:
+        value = srlzr.obj.where_allowlist or {}
+        return WhereAllowlist(
+            functions=list(value.get("functions") or []),
+            operators=list(value.get("operators") or []),
+        )
+
+    def set(self, srlzr: Serializer, value: WhereAllowlist | None, *, create: bool):
+        value = value or WhereAllowlist()
+        srlzr.obj.where_allowlist = dict(
+            functions=_normalize_where_names(value.functions, WHERE_FUNCTION_NAME_RE, True, True),
+            operators=_normalize_where_names(
+                value.operators, WHERE_OPERATOR_NAME_RE, False, False
+            ),
+        )
+
+
 class PostgisConnectionSerializer(Serializer, resource=PostgisConnection):
     hostname = SColumn(read=ConnectionScope.read, write=ConnectionScope.write)
     port = SColumn(read=ConnectionScope.read, write=ConnectionScope.write)
@@ -284,6 +353,7 @@ class PostgisConnectionSerializer(Serializer, resource=PostgisConnection):
     password = SColumn(read=ConnectionScope.read, write=ConnectionScope.write)
     database = SColumn(read=ConnectionScope.read, write=ConnectionScope.write)
     user_context = SColumn(read=ConnectionScope.read, write=ConnectionScope.write)
+    where_allowlist = WhereAllowlistAttr(read=ConnectionScope.read, write=ConnectionScope.write)
 
 
 class PostgisLayerField(LayerField):
@@ -309,6 +379,7 @@ class PostgisLayer(FeatureLayerWritableMixin, Resource):
     column_id: Mapped[str] = mapped_column(sa.Unicode)
     column_geom: Mapped[str] = mapped_column(sa.Unicode)
     geometry_srid: Mapped[int] = mapped_column(sa.Integer)
+    where_expression: Mapped[str | None] = mapped_column(sa.Text)
 
     __field_class__ = PostgisLayerField
 
@@ -320,6 +391,39 @@ class PostgisLayer(FeatureLayerWritableMixin, Resource):
     @classmethod
     def check_parent(cls, parent):
         return isinstance(parent, ResourceGroup)
+
+    def allowed_where_functions(self) -> frozenset[str]:
+        extra = (
+            (self.connection.where_allowlist or {}).get("functions")
+            if self.connection is not None
+            else None
+        )
+        return DEFAULT_WHERE_FUNCTIONS | frozenset(extra or ())
+
+    def allowed_where_operators(self) -> frozenset[str]:
+        extra = (
+            (self.connection.where_allowlist or {}).get("operators")
+            if self.connection is not None
+            else None
+        )
+        return DEFAULT_WHERE_OPERATORS | frozenset(extra or ())
+
+    def validate_where(self) -> ValidatedWhere | None:
+        """Validate the stored WHERE against the connection's current allowlist.
+
+        Called on every feature query, so neither the expression nor the
+        allowlist is duplicated on the layer. The worker-local cache is keyed by
+        both, making a changed allowlist visible immediately.
+        """
+        expression = self.where_expression
+        if expression is None:
+            return None
+
+        return validate_where_cached(
+            expression,
+            self.allowed_where_functions(),
+            self.allowed_where_operators(),
+        )
 
     @contextmanager
     def connect(self, tx=False, *, user: User | None = None):
@@ -622,6 +726,23 @@ class FieldsAttr(SAttribute):
                 raise ForbiddenError()
 
 
+class WhereExpressionAttr(SAttribute):
+    ctypes = CRUTypes(str | None, str | None, str | None)
+
+    def set(self, srlzr: Serializer, value: str | None, *, create: bool):
+        value = value.strip() if value is not None else None
+        if not value:
+            srlzr.obj.where_expression = None
+            return
+
+        validated = validate_where_expression(
+            value,
+            srlzr.obj.allowed_where_functions(),
+            srlzr.obj.allowed_where_operators(),
+        )
+        srlzr.obj.where_expression = validated.expression
+
+
 class PostgisLayerSerializer(Serializer, resource=PostgisLayer):
     connection = SResource(read=ResourceScope.read, write=ResourceScope.update)
     schema = SColumn(read=ResourceScope.read, write=ResourceScope.update)
@@ -631,6 +752,7 @@ class PostgisLayerSerializer(Serializer, resource=PostgisLayer):
     geometry_type = GeometryTypeAttr(read=ResourceScope.read, write=ResourceScope.update)
     geometry_srid = GeometrySridAttr(read=ResourceScope.read, write=ResourceScope.update)
     srs = SRelationship(read=ResourceScope.read, write=ResourceScope.update)
+    where_expression = WhereExpressionAttr(read=ResourceScope.read, write=ResourceScope.update)
 
     fields = FieldsAttr(read=None, write=ResourceScope.update)
 
@@ -696,7 +818,7 @@ class FeatureQueryBase(FeatureQueryIntersectsMixin):
 
     def build_query_context(self):
         """Return (tab, col_map, where) for use in feature query and aggregation."""
-        tab = alias(self.layer._sa_table(True), name="tab")
+        tab = alias(self.layer._sa_table(True), name="src")
 
         idcol = tab.columns[self.layer.column_id]
         geomcol = tab.columns[self.layer.column_geom]
@@ -706,6 +828,9 @@ class FeatureQueryBase(FeatureQueryIntersectsMixin):
             col_map[field.keyname] = tab.columns[field.column_name]
 
         where: list[sa.ColumnElement[bool]] = [idcol.isnot(None)]
+
+        if (clause := _where_clause(self.layer)) is not None:
+            where.append(clause)
 
         if self._filter_program is not None:
             virtual_operands_mapping = {"fid": idcol}

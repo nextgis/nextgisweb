@@ -2,9 +2,11 @@ import { uniq } from "lodash-es";
 import { observer } from "mobx-react-lite";
 import { useCallback, useMemo, useState } from "react";
 
-import { InputNumber, Select } from "@nextgisweb/gui/antd";
+import { Input, InputNumber, Select } from "@nextgisweb/gui/antd";
+import type { TextAreaProps } from "@nextgisweb/gui/antd";
 import { LotMV } from "@nextgisweb/gui/arm";
 import { AutoCompleteInput } from "@nextgisweb/gui/component";
+import type { ErrorInfo } from "@nextgisweb/gui/error/extractError";
 import { Area } from "@nextgisweb/gui/mayout";
 import { route } from "@nextgisweb/pyramid/api";
 import { useCache } from "@nextgisweb/pyramid/hook";
@@ -23,6 +25,7 @@ const msgAutodetect = gettext("Autodetect");
 const msgGeometryType = gettext("Geometry type");
 const msgSrid = gettext("SRID");
 const msgFields = gettext("Fields");
+const msgWhereExpression = gettext("Filter expression (WHERE)");
 
 async function inspConFetch([conId]: [number], opts: { signal: AbortSignal }) {
   const data = await route("postgis.connection.inspect", conId).get({
@@ -78,6 +81,42 @@ const geometryTypeOptions = [
   { value: "MULTIPOLYGONZ", label: gettext("Multipolygon Z") },
 ];
 
+type TextAreaValueProps = Omit<TextAreaProps, "value" | "onChange"> & {
+  value?: string | null;
+  onChange?: (value: string) => void;
+  onValueChange?: (value: string) => void;
+};
+
+const TextAreaValue = ({
+  value,
+  onChange,
+  onValueChange,
+  ...props
+}: TextAreaValueProps) => (
+  <Input.TextArea
+    value={value ?? ""}
+    onChange={(evt) => {
+      const next = evt.target.value;
+      onChange?.(next);
+      onValueChange?.(next);
+    }}
+    {...props}
+  />
+);
+
+function whereErrorOffset(error: ErrorInfo | null): number | undefined {
+  const data = error?.data;
+  if (
+    data &&
+    typeof data === "object" &&
+    "offset" in data &&
+    typeof data.offset === "number"
+  ) {
+    return data.offset;
+  }
+  return undefined;
+}
+
 const fieldsOptions = [
   { value: "keep", label: gettext("Keep existing definitions untouched") },
   { value: "update", label: gettext("Update definitions from the database") },
@@ -85,6 +124,9 @@ const fieldsOptions = [
 
 export const LayerWidget: EditorWidget<LayerStore> = observer(({ store }) => {
   const [focusedField, setFocusedField] = useState<FocusedField>(null);
+
+  const submitError = store.composite.submitError;
+  const whereOffset = whereErrorOffset(submitError);
 
   const inspCon = useCache(inspConFetch);
   const inspTab = useCache(inspTabFetch);
@@ -204,6 +246,21 @@ export const LayerWidget: EditorWidget<LayerStore> = observer(({ store }) => {
           ...{ min: 1, max: 998999, controls: false },
           placeholder: msgAutodetect,
           style: { width: "100%" },
+        }}
+      />
+      <LotMV
+        row
+        label={msgWhereExpression}
+        error={whereOffset === undefined ? undefined : submitError?.message}
+        value={store.whereExpression}
+        component={TextAreaValue}
+        props={{
+          rows: 2,
+          placeholder: "src.column > 0",
+          status: whereOffset === undefined ? undefined : "error",
+          onValueChange: () => {
+            store.composite.setSubmitError(null);
+          },
         }}
       />
       <LotMV

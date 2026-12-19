@@ -4,6 +4,13 @@ import { mapper, validate } from "@nextgisweb/gui/arm";
 import type { PostgisConnectionRead } from "@nextgisweb/postgis/type/api";
 import type { EditorStore } from "@nextgisweb/resource/type";
 
+type ConnectionValue = Required<
+  Omit<PostgisConnectionRead, "where_allowlist">
+> & {
+  where_functions: string[];
+  where_operators: string[];
+};
+
 const {
   hostname,
   port,
@@ -12,10 +19,12 @@ const {
   password,
   database,
   user_context,
+  where_functions: whereFunctions,
+  where_operators: whereOperators,
   $load: load,
   $error: error,
   $dirty: dirty,
-} = mapper<ConnectionStore, Required<PostgisConnectionRead>>({
+} = mapper<ConnectionStore, ConnectionValue>({
   validateIf: (o) => o.validate,
 });
 
@@ -34,12 +43,19 @@ export class ConnectionStore implements EditorStore<PostgisConnectionRead> {
   readonly password = password.init("", this);
   readonly database = database.init("", this);
   readonly user_context = user_context.init(false, this);
+  readonly whereFunctions = whereFunctions.init([], this);
+  readonly whereOperators = whereOperators.init([], this);
 
   @observableRef accessor validate = false;
 
   @action
   load(value: PostgisConnectionRead) {
-    load(this, value);
+    const { where_allowlist: allowlist, ...rest } = value;
+    load(this, {
+      ...rest,
+      where_functions: allowlist?.functions ?? [],
+      where_operators: allowlist?.operators ?? [],
+    });
   }
 
   dump(): PostgisConnectionRead | undefined {
@@ -52,6 +68,10 @@ export class ConnectionStore implements EditorStore<PostgisConnectionRead> {
       ...this.password.jsonPart(),
       ...this.database.jsonPart(),
       ...this.user_context.jsonPart(),
+      where_allowlist: {
+        functions: this.whereFunctions.value,
+        operators: this.whereOperators.value,
+      },
     };
   }
 

@@ -401,3 +401,115 @@ msgstr "Диагностика"
 #: view.py:37
 msgid "PostGIS diagnostics"
 msgstr "Диагностика PostGIS"
+
+#: model.py
+msgid "WHERE function name must be a string!"
+msgstr "Имя функции WHERE должно быть строкой!"
+
+#: model.py
+msgid "Invalid WHERE function name: %(name)s"
+msgstr "Недопустимое имя функции WHERE: %(name)s"
+
+#: model.py
+msgid "WHERE operator name must be a string!"
+msgstr "Имя оператора WHERE должно быть строкой!"
+
+#: model.py
+msgid "Invalid WHERE operator name: %(name)s"
+msgstr "Недопустимое имя оператора WHERE: %(name)s"
+
+#: nodepkg/connection-widget/ConnectionWidget.tsx
+msgid "Additional WHERE functions"
+msgstr "Дополнительные функции WHERE"
+
+#: nodepkg/connection-widget/ConnectionWidget.tsx
+msgid "Function name"
+msgstr "Имя функции"
+
+#: nodepkg/connection-widget/ConnectionWidget.tsx
+msgid "Additional WHERE operators"
+msgstr "Дополнительные операторы WHERE"
+
+#: nodepkg/connection-widget/ConnectionWidget.tsx
+msgid "Operator name"
+msgstr "Имя оператора"
+
+#: nodepkg/layer-widget/LayerWidget.tsx
+msgid "Filter expression (WHERE)"
+msgstr "Выражение фильтрации (WHERE)"
+
+#: where.py
+msgid "Unsupported construct in the WHERE expression."
+msgstr "Неподдерживаемая конструкция в выражении WHERE."
+
+#: where.py
+msgid "Unsupported construct in the WHERE expression (position {})."
+msgstr "Неподдерживаемая конструкция в выражении WHERE (позиция {})."
+
+#: where.py
+msgid "Unsupported operator in the WHERE expression."
+msgstr "Неподдерживаемый оператор в выражении WHERE."
+
+#: where.py
+msgid "Unsupported operator in the WHERE expression (position {})."
+msgstr "Неподдерживаемый оператор в выражении WHERE (позиция {})."
+
+#: where.py
+msgid "Operator '{}' is not allowed in the WHERE expression."
+msgstr "Оператор '{}' не допускается в выражении WHERE."
+
+#: where.py
+msgid "Operator '{}' is not allowed in the WHERE expression (position {})."
+msgstr "Оператор '{}' не допускается в выражении WHERE (позиция {})."
+
+#: where.py
+msgid "Table columns in the WHERE expression must be prefixed with 'src.'."
+msgstr "Имена столбцов в выражении WHERE должны начинаться с префикса 'src.'."
+
+#: where.py
+msgid "Table columns in the WHERE expression must be prefixed with 'src.' (position {})."
+msgstr "Имена столбцов в выражении WHERE должны начинаться с префикса 'src.' (позиция {})."
+
+#: where.py
+msgid "Aggregate and window functions are not allowed in the WHERE expression."
+msgstr "Агрегатные и оконные функции не допускаются в выражении WHERE."
+
+#: where.py
+msgid "Aggregate and window functions are not allowed in the WHERE expression (position {})."
+msgstr "Агрегатные и оконные функции не допускаются в выражении WHERE (позиция {})."
+
+#: where.py
+msgid "Function '{}' is not allowed in the WHERE expression."
+msgstr "Функция '{}' не допускается в выражении WHERE."
+
+#: where.py
+msgid "Function '{}' is not allowed in the WHERE expression (position {})."
+msgstr "Функция '{}' не допускается в выражении WHERE (позиция {})."
+
+#: where.py
+msgid "WHERE expression is empty."
+msgstr "Выражение WHERE пусто."
+
+#: where.py
+msgid "WHERE expression is too long, maximum length is {} characters."
+msgstr "Выражение WHERE слишком длинное, максимальная длина — {} символов."
+
+#: where.py
+msgid "Comments are not allowed in the WHERE expression."
+msgstr "Комментарии не допускаются в выражении WHERE."
+
+#: where.py
+msgid "Comments are not allowed in the WHERE expression (position {})."
+msgstr "Комментарии не допускаются в выражении WHERE (позиция {})."
+
+#: where.py
+msgid "Invalid WHERE expression."
+msgstr "Некорректное выражение WHERE."
+
+#: where.py
+msgid "Invalid WHERE expression (position {})."
+msgstr "Некорректное выражение WHERE (позиция {})."
+
+#: where.py
+msgid "Only a single WHERE expression is allowed."
+msgstr "Допускается только одно выражение WHERE."
