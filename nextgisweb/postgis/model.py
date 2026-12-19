@@ -16,7 +16,7 @@ from sqlalchemy.exc import NoSuchTableError, OperationalError, SQLAlchemyError
 from sqlalchemy.orm import Mapped, mapped_column
 from zope.interface import implementer
 
-from nextgisweb.env import Base, gettext
+from nextgisweb.env import Base, gettext, gettextf
 from nextgisweb.lib import saext
 from nextgisweb.lib.geometry import Geometry
 from nextgisweb.lib.logging import logger
@@ -118,12 +118,16 @@ class DBConnection:
         return self._conn.commit(*args, **kwargs)
 
 
+def _where_literal(expression: str) -> sa.ColumnElement[bool]:
+    return sa.literal_column(f"({expression})", type_=sa.Boolean)
+
+
 def _where_clause(layer) -> sa.ColumnElement[bool] | None:
     validated = layer.validate_where()
     if validated is None:
         return None
 
-    return sa.literal_column(f"({validated.expression})", type_=sa.Boolean)
+    return _where_literal(validated.expression)
 
 
 def calculate_extent(layer, where=None, geomcol=None):
@@ -337,12 +341,40 @@ class WhereAllowlistAttr(SAttribute):
 
     def set(self, srlzr: Serializer, value: WhereAllowlist | None, *, create: bool):
         value = value or WhereAllowlist()
-        srlzr.obj.where_allowlist = dict(
+        allowlist = dict(
             functions=_normalize_where_names(value.functions, WHERE_FUNCTION_NAME_RE, True, True),
             operators=_normalize_where_names(
                 value.operators, WHERE_OPERATOR_NAME_RE, False, False
             ),
         )
+        if not create:
+            self._check_layers(srlzr.obj, allowlist)
+        srlzr.obj.where_allowlist = allowlist
+
+    def _check_layers(self, connection: PostgisConnection, allowlist: dict[str, list[str]]):
+        """Reject allowlist changes breaking existing layers"""
+
+        functions = DEFAULT_WHERE_FUNCTIONS | frozenset(allowlist["functions"])
+        operators = DEFAULT_WHERE_OPERATORS | frozenset(allowlist["operators"])
+
+        broken = []
+        query = PostgisLayer.filter(
+            PostgisLayer.connection_id == connection.id,
+            PostgisLayer.where_expression.isnot(None),
+        ).order_by(PostgisLayer.id)
+        for layer in query:
+            try:
+                validate_where_cached(layer.where_expression, functions, operators)
+            except ValidationError:
+                broken.append(layer.id)
+
+        if broken:
+            raise ValidationError(
+                message=gettextf(
+                    "The allowlist must include all functions and operators used in WHERE "
+                    "expressions of layers using this connection. The change breaks layers: {}."
+                )(", ".join(f"#{layer_id}" for layer_id in broken))
+            )
 
 
 class PostgisConnectionSerializer(Serializer, resource=PostgisConnection):
@@ -424,6 +456,34 @@ class PostgisLayer(FeatureLayerWritableMixin, Resource):
             self.allowed_where_functions(),
             self.allowed_where_operators(),
         )
+
+    def check_where(self, *, user: User | None = None) -> None:
+        """Validate the WHERE expression and run it on the table to catch unknown columns"""
+        validated = self.validate_where()
+        if validated is None:
+            return
+
+        tab = alias(self._sa_table(), name="src")
+        query = (
+            sa.select(sa.literal(1))
+            .select_from(tab)
+            .where(_where_literal(validated.expression))
+            .limit(0)
+        )
+
+        with self.connection.connect(user=user) as conn:
+            try:
+                conn.execute(query)
+            except SQLAlchemyError as exc:
+                orig = getattr(exc, "orig", None)
+                diag = getattr(orig, "diag", None)
+                reason = getattr(diag, "message_primary", None) or str(orig or exc)
+                raise ValidationError(
+                    message=gettextf("WHERE expression can't be evaluated on the table: {}")(
+                        reason
+                    ),
+                    data=dict(attribute="where_expression"),
+                ) from None
 
     @contextmanager
     def connect(self, tx=False, *, user: User | None = None):
@@ -605,6 +665,12 @@ class PostgisLayer(FeatureLayerWritableMixin, Resource):
         qschema = sa.sql.quoted_name(self.schema, quote=True)
         return sa.sql.table(qname, *cols, schema=qschema)
 
+    def _where_restrict(self, stmt):
+        """Restrict UPDATE or DELETE to rows matching the WHERE filter"""
+        if (clause := _where_clause(self)) is not None:
+            stmt = stmt.where(clause)
+        return stmt
+
     def _makevals(self, feature):
         values = dict()
 
@@ -646,9 +712,9 @@ class PostgisLayer(FeatureLayerWritableMixin, Resource):
         values = self._makevals(feature)
         if len(values) == 0:
             return  # Nothing to update
-        idcol = sa.sql.column(self.column_id)
-        tab = self._sa_table(True)
-        stmt = sa.update(tab).values(values).where(idcol == feature.id)
+        tab = alias(self._sa_table(True), name="src")
+        idcol = tab.columns[self.column_id]
+        stmt = self._where_restrict(sa.update(tab).values(values).where(idcol == feature.id))
 
         with self.connect() as conn:
             conn.execute(stmt, update=True)
@@ -675,17 +741,17 @@ class PostgisLayer(FeatureLayerWritableMixin, Resource):
         :param feature_id: record id
         :type feature_id:  int or bigint
         """
-        idcol = sa.sql.column(self.column_id)
-        tab = self._sa_table()
-        stmt = sa.delete(tab).where(idcol == feature_id)
+        tab = alias(self._sa_table(True), name="src")
+        idcol = tab.columns[self.column_id]
+        stmt = self._where_restrict(sa.delete(tab).where(idcol == feature_id))
 
         with self.connect() as conn:
             conn.execute(stmt, update=True)
 
     def feature_delete_all(self):
         """Remove all records from a layer"""
-        tab = self._sa_table()
-        stmt = sa.delete(tab)
+        tab = alias(self._sa_table(), name="src")
+        stmt = self._where_restrict(sa.delete(tab))
 
         with self.connect() as conn:
             conn.execute(stmt, update=True)
@@ -755,6 +821,20 @@ class PostgisLayerSerializer(Serializer, resource=PostgisLayer):
     where_expression = WhereExpressionAttr(read=ResourceScope.read, write=ResourceScope.update)
 
     fields = FieldsAttr(read=None, write=ResourceScope.update)
+
+    def deserialize(self) -> None:
+        super().deserialize()
+
+        # The expression depends on the connection and table too
+        if self.obj.where_expression is not None and any(
+            getattr(self.data, name, UNSET) is not UNSET
+            for name in ("connection", "schema", "table", "where_expression")
+        ):
+            try:
+                self.obj.check_where(user=self.user)
+            except ValidationError as exc:
+                exc.data.setdefault("attribute", "where_expression")
+                raise
 
 
 @implementer(

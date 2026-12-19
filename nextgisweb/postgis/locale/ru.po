@@ -513,3 +513,36 @@ msgstr "Некорректное выражение WHERE (позиция {})."
 #: where.py
 msgid "Only a single WHERE expression is allowed."
 msgstr "Допускается только одно выражение WHERE."
+
+#: where.py
+msgid "Backslashes are only allowed in E'...' strings in the WHERE expression."
+msgstr "Обратная косая черта в выражении WHERE допускается только в строках вида E'...'."
+
+#: where.py
+msgid ""
+"Backslashes are only allowed in E'...' strings in the WHERE expression "
+"(position {})."
+msgstr ""
+"Обратная косая черта в выражении WHERE допускается только в строках вида "
+"E'...' (позиция {})."
+
+#: model.py
+msgid ""
+"The allowlist must include all functions and operators used in WHERE "
+"expressions of layers using this connection. The change breaks layers: {}."
+msgstr ""
+"Список разрешённых имён должен включать все функции и операторы, "
+"используемые в выражениях WHERE слоёв этого соединения. Изменение нарушает "
+"работу слоёв: {}."
+
+#: model.py
+msgid "WHERE expression can't be evaluated on the table: {}"
+msgstr "Не удалось выполнить выражение WHERE для таблицы: {}"
+
+#: where.py
+msgid "Type '{}' is not allowed in the WHERE expression."
+msgstr "Тип '{}' не допускается в выражении WHERE."
+
+#: where.py
+msgid "Type '{}' is not allowed in the WHERE expression (position {})."
+msgstr "Тип '{}' не допускается в выражении WHERE (позиция {})."

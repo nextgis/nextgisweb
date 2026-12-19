@@ -1,8 +1,10 @@
 import pytest
+import transaction
 
 from nextgisweb.env import DBSession
 
 from nextgisweb.core.exception import ValidationError
+from nextgisweb.feature_layer import Feature
 from nextgisweb.postgis import PostgisLayer
 from nextgisweb.postgis.where import validate_where_expression
 
@@ -11,6 +13,11 @@ pytestmark = pytest.mark.usefixtures("ngw_resource_defaults", "ngw_auth_administ
 
 @pytest.fixture
 def layer(postgis_filter_layer_id):
+    # Reset state committed by previous tests
+    with transaction.manager:
+        obj = PostgisLayer.filter_by(id=postgis_filter_layer_id).one()
+        obj.where_expression = None
+        obj.connection.where_allowlist = {}
     return PostgisLayer.filter_by(id=postgis_filter_layer_id).one()
 
 
@@ -94,7 +101,7 @@ def test_where_extra_function(layer):
     set_where(layer, "ascii(src.fld_city) = 78")
     assert fetch_ids(layer) == [1, 3, 5]
 
-    # Removing an extra name is allowed, but the next query must reject it.
+    # Changed bypassing the API, the query must still fail
     layer.connection.where_allowlist = allowlist()
     with pytest.raises(ValidationError, match="ascii"):
         fetch_ids(layer)
@@ -188,23 +195,21 @@ def test_connection_where_allowlist_functions_serializer(layer, ngw_webtest_app)
         status=200,
     )
 
-    # A used extra name may be removed from the connection allowlist: there is
-    # no stored per-layer dependency to protect. Runtime validation rejects it.
-    ngw_webtest_app.put(
+    # A used name can't be removed
+    resp = ngw_webtest_app.put(
         curl,
         json={"postgis_connection": {"where_allowlist": allowlist(functions=["my_func"])}},
-        status=200,
+        status=422,
     )
+    assert f"#{layer.id}" in resp.json["message"]
     DBSession.expire_all()
-    removed = PostgisLayer.filter_by(id=layer.id).one()
-    with pytest.raises(ValidationError, match="ascii"):
-        fetch_ids(removed)
+    resp = ngw_webtest_app.get(curl, status=200)
+    assert resp.json["postgis_connection"]["where_allowlist"]["functions"] == ["ascii", "my_func"]
+    assert fetch_ids(PostgisLayer.filter_by(id=layer.id).one()) == [1, 3, 5]
 
     ngw_webtest_app.put(
         curl,
-        json={
-            "postgis_connection": {"where_allowlist": allowlist(functions=["ascii", "my_func"])}
-        },
+        json={"postgis_connection": {"where_allowlist": allowlist(functions=["ascii"])}},
         status=200,
     )
     DBSession.expire_all()
@@ -287,15 +292,12 @@ def test_connection_where_allowlist_operators_serializer(layer, ngw_webtest_app)
         status=200,
     )
 
-    ngw_webtest_app.put(
+    resp = ngw_webtest_app.put(
         curl,
         json={"postgis_connection": {"where_allowlist": allowlist(operators=["!~*"])}},
-        status=200,
+        status=422,
     )
-    DBSession.expire_all()
-    removed = PostgisLayer.filter_by(id=layer.id).one()
-    with pytest.raises(ValidationError, match="~"):
-        fetch_ids(removed)
+    assert f"#{layer.id}" in resp.json["message"]
 
     ngw_webtest_app.put(
         curl,
@@ -372,7 +374,13 @@ def test_where_layer_moved_to_connection_with_insufficient_whitelist(
     )
     assert fetch_ids(PostgisLayer.filter_by(id=layer.id).one()) == [1, 3, 5]
 
-    source = layer.connection
+    # The fixture object is detached after API calls
+    source = PostgisLayer.filter_by(id=layer.id).one().connection
+    source_id = source.id
+    credentials = {
+        key: getattr(source, key)
+        for key in ("hostname", "port", "database", "username", "password")
+    }
     resp = ngw_webtest_app.post(
         "/api/resource/",
         json={
@@ -381,13 +389,7 @@ def test_where_layer_moved_to_connection_with_insufficient_whitelist(
                 "display_name": "connection without ~ operator",
                 "parent": {"id": ngw_resource_group},
             },
-            "postgis_connection": {
-                "hostname": source.hostname,
-                "port": source.port,
-                "database": source.database,
-                "username": source.username,
-                "password": source.password,
-            },
+            "postgis_connection": credentials,
         },
         status=201,
     )
@@ -398,23 +400,94 @@ def test_where_layer_moved_to_connection_with_insufficient_whitelist(
         "operators": [],
     }
 
-    # The move succeeds: runtime validation, not save time, is authoritative.
-    ngw_webtest_app.put(
+    resp = ngw_webtest_app.put(
         lurl,
         json={"postgis_layer": {"connection": {"id": other_id}, "fields": "keep"}},
-        status=200,
+        status=422,
     )
-
+    assert "Operator '~' is not allowed" in resp.json["message"]
     DBSession.expire_all()
-    moved = PostgisLayer.filter_by(id=layer.id).one()
-    assert moved.connection_id == other_id
-    with pytest.raises(ValidationError, match="~"):
-        fetch_ids(moved)
+    assert PostgisLayer.filter_by(id=layer.id).one().connection_id == source_id
 
     ngw_webtest_app.put(
         f"/api/resource/{other_id}",
         json={"postgis_connection": {"where_allowlist": allowlist(operators=["~"])}},
         status=200,
     )
+    ngw_webtest_app.put(
+        lurl,
+        json={"postgis_layer": {"connection": {"id": other_id}, "fields": "keep"}},
+        status=200,
+    )
     DBSession.expire_all()
-    assert fetch_ids(PostgisLayer.filter_by(id=layer.id).one()) == [1, 3, 5]
+    moved = PostgisLayer.filter_by(id=layer.id).one()
+    assert moved.connection_id == other_id
+    assert fetch_ids(moved) == [1, 3, 5]
+
+    # Restore the module-scoped layer
+    ngw_webtest_app.put(
+        lurl,
+        json={"postgis_layer": {"connection": {"id": source_id}, "fields": "keep"}},
+        status=200,
+    )
+
+
+def test_where_unknown_column(layer, ngw_webtest_app):
+    url = f"/api/resource/{layer.id}"
+
+    resp = ngw_webtest_app.put(
+        url,
+        json={"postgis_layer": {"where_expression": "src.no_such_col > 0"}},
+        status=422,
+    )
+    assert "can't be evaluated" in resp.json["message"]
+    assert "no_such_col" in resp.json["message"]
+    assert resp.json["data"]["attribute"] == "where_expression"
+
+    DBSession.expire_all()
+    assert PostgisLayer.filter_by(id=layer.id).one().where_expression is None
+
+
+@pytest.mark.parametrize(
+    "expression, ids",
+    (
+        ("trim(src.fld_city) = 'NYC'", [1, 3, 5]),
+        ("substring(src.fld_city FROM 1 FOR 2) = 'NY'", [1, 3, 5]),
+        ("position('Y' IN src.fld_city) = 2", [1, 3, 5]),
+        ("extract(year FROM src.fld_birth_date) > 0", [1, 2, 3, 4, 5]),
+        ("src.fld_city LIKE 'N!%' ESCAPE '!' OR src.fld_city = 'NYC'", [1, 3, 5]),
+    ),
+)
+def test_where_sql_syntax_functions(layer, ngw_webtest_app, expression, ids):
+    ngw_webtest_app.put(
+        f"/api/resource/{layer.id}",
+        json={"postgis_layer": {"where_expression": expression}},
+        status=200,
+    )
+    DBSession.expire_all()
+    assert fetch_ids(PostgisLayer.filter_by(id=layer.id).one()) == ids
+
+
+def test_where_write_respects_filter(layer):
+    set_where(layer, "src.fld_city = 'NYC'")
+
+    # Not committed, so the shared layer is left intact
+    with layer.connect(tx=True):
+        layer.feature_put(Feature(layer=layer, id=2, fields={"name": "changed"}))
+        layer.feature_put(Feature(layer=layer, id=1, fields={"name": "changed"}))
+        layer.feature_delete(4)
+        layer.feature_delete(3)
+        visible_names = {f.id: f.fields["name"] for f in layer.feature_query()()}
+
+        layer.feature_delete_all()
+        assert fetch_ids(layer) == []
+
+        layer.where_expression = None
+        all_names = {f.id: f.fields["name"] for f in layer.feature_query()()}
+
+    assert visible_names[1] == "changed"
+    assert sorted(visible_names) == [1, 5]
+
+    # Hidden features are neither updated nor deleted
+    assert sorted(all_names) == [2, 4]
+    assert all_names[2] != "changed"
