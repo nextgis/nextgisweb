@@ -52,6 +52,7 @@ export interface ComplexTreeEnvironment<I extends FocusTableItem> {
   readonly selected: I | null;
   select: (item: I | null) => void;
   expand: (item: I[]) => void;
+  setAllExpanded: (expanded: boolean) => void;
   indexFor: (item: I) => TreeItemIndex;
   isExpanded: (item: I | null) => boolean;
 }
@@ -99,6 +100,14 @@ class EnvironmentAdapter<
       const index = this.provider.indexer.index(item);
       this.target.expandItem(index, this.treeId);
     });
+  };
+
+  setAllExpanded = (expanded: boolean) => {
+    if (expanded) {
+      this.target.expandAll(this.treeId);
+    } else {
+      this.target.collapseAll(this.treeId);
+    }
   };
 
   indexFor = (item: I) => {

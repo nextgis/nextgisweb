@@ -2,10 +2,14 @@ import { partition } from "lodash-es";
 import type { RefObject } from "react";
 
 import { ActionToolbar } from "../action-toolbar";
-import type { ActionToolbarButtonItem } from "../action-toolbar";
+import type { ActionToolbarAction } from "../action-toolbar";
 
 import type { ComplexTreeEnvironment } from "./ComplexTree";
-import type { FocusTableAction, FocusTableItem } from "./type";
+import type {
+  FocusTableAction,
+  FocusTableActionComponentProps,
+  FocusTableItem,
+} from "./type";
 
 function atActions<I extends FocusTableItem | null>(
   items: FocusTableAction<I>[],
@@ -16,17 +20,26 @@ function atActions<I extends FocusTableItem | null>(
     ({
       key,
       callback,
+      component,
       placement: _placement,
       ...props
-    }): ActionToolbarButtonItem => ({
-      type: "button",
-      key,
-      button: {
-        type: "text",
-        onClick: () => callback(selected, environmentRef.current!),
-        ...props,
-      },
-    })
+    }): ActionToolbarAction<
+      Pick<FocusTableActionComponentProps<I>, "context" | "environmentRef">
+    > => {
+      if (component) {
+        return { type: "component", key, content: component };
+      }
+
+      return {
+        type: "button",
+        key,
+        button: {
+          type: "text",
+          onClick: () => callback(selected, environmentRef.current!),
+          ...props,
+        },
+      };
+    }
   );
 }
 
@@ -49,6 +62,7 @@ export function FocusToolbar<I extends FocusTableItem | null>({
     <ActionToolbar
       actions={atActions<I>(start, selected, environmentRef)}
       rightActions={atActions<I>(end, selected, environmentRef)}
+      actionProps={{ context: selected, environmentRef }}
       borderBlockEnd
     />
   );
