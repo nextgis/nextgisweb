@@ -35,11 +35,21 @@ function potFlagged(comp) {
   return dindex;
 }
 
+const missingPotsReported = new Set();
+
 module.exports = function (source) {
   const comp = compFromPath(this.resourcePath);
   const flagged = potFlagged(comp);
-  if (!flagged) {
-    console.warn(`POT-file for '${comp}' component not found`);
+  if (!flagged && !missingPotsReported.has(comp)) {
+    if (missingPotsReported.size === 0) {
+      console.warn(
+        "Some POT files are missing. Server-only strings will be included in " +
+          "the frontend build. Run 'nextgisweb-i18n --all-packages extract' " +
+          "to generate the missing files."
+      );
+    }
+    console.warn(`POT file of component '${comp}' is missing`);
+    missingPotsReported.add(comp);
   }
 
   // Parse main translations

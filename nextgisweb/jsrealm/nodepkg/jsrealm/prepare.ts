@@ -409,7 +409,12 @@ for (const { code: lang, nplurals, plural } of config.i18n.languages) {
   });
 
   if (config.i18n.external) {
-    pofiles.push(...globSync(config.i18n.external + `/*/*/${lang}.po`));
+    pofiles.push(
+      ...globSync(config.i18n.external + `/*/*/${lang}.po`).filter((fn) => {
+        const comp = path.basename(path.dirname(fn));
+        return comp in config.env.components;
+      })
+    );
   }
 
   const code = [
