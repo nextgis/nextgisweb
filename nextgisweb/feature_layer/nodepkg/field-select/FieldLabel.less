@@ -1,0 +1,24 @@
+.ngw-feature-layer-field-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--theme-padding-sm);
+  min-width: 0;
+
+  > span.label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+
+    > svg {
+      margin-left: 5px;
+      color: var(--theme-color-text-quaternary);
+      font-size: var(--theme-font-size-sm);
+    }
+  }
+
+  > span.datatype {
+    color: var(--theme-color-text-quaternary);
+    font-size: var(--theme-font-size-sm);
+  }
+}
