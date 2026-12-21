@@ -15,6 +15,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from zope.event import notify
 
 from nextgisweb.env import Base, DBSession, gettext, gettextf, inject
+from nextgisweb.env.package import pkginfo
 from nextgisweb.lib.apitype import Gap
 from nextgisweb.lib.datetime import utcnow_naive
 from nextgisweb.lib.i18n import TrStr
@@ -25,7 +26,7 @@ from nextgisweb.lib.safehtml import sanitize
 from nextgisweb.auth import Group, OnFindReferencesData, Principal, User
 from nextgisweb.core import CoreComponent
 from nextgisweb.core.exception import ForbiddenError, ValidationError
-from nextgisweb.jsrealm import TSExport
+from nextgisweb.jsrealm import TSExport, icon
 
 from . import category
 from .exception import DisplayNameNotUnique, HierarchyError
@@ -118,6 +119,9 @@ class Resource(Base, metaclass=ResourceMeta):
     cls_display_name: ClassVar[TrStr] = gettext("Resource")
     """Display name of the resource class."""
 
+    cls_icon: ClassVar[str] = icon("resource/resource")
+    """Icon identifier for the resource class."""
+
     cls_category: ClassVar[type[category.ResourceCategory]] = category.MiscellaneousCategory
     """Category of the resource, used to organize resources in the UI. If not specified in a
     subclass, the value is calculated based on the class identity and scope."""
@@ -180,6 +184,16 @@ class Resource(Base, metaclass=ResourceMeta):
             cls._set_scope()
             cls._set_cls_category()
             resource_registry.register(cls)
+
+            if "cls_icon" not in cls.__dict__:
+                cident = pkginfo.component_by_module(cls.__module__, required=True)
+                cdir = pkginfo.comp_path(cident)
+                ipth = f"resource/{cls.identity}"
+                isvg = cdir.joinpath("icon", ipth).with_suffix(".svg")
+                if isvg.is_file():
+                    cls.cls_icon = icon(ipth, cident=cident)
+                else:
+                    logger.warning(f"No icon for {cls.__name__} ({cls.identity})")
 
     def __str__(self):
         return self.display_name
@@ -271,6 +285,9 @@ class Resource(Base, metaclass=ResourceMeta):
             raise TypeError("Resource must have a parent")
         assert t is None or isinstance(result, t)
         return result
+
+    def icon(self) -> str:
+        return self.cls_icon
 
     # Permissions
 
@@ -623,6 +640,19 @@ class ClsAttr(SColumn["ResourceSerializer"]):
         assert srlzr.obj.cls == value
 
 
+class IconAttr(SAttribute["ResourceSerializer"]):
+    ctypes = CRUTypes(UnsetType, str, UnsetType)
+
+    def writeperm(self, srlzr: "ResourceSerializer") -> bool:
+        return False
+
+    def get(self, srlzr: "ResourceSerializer") -> str:
+        return srlzr.obj.icon()
+
+    def set(self, srlzr: "ResourceSerializer", value: UnsetType, *, create: bool) -> None:
+        assert False
+
+
 class ParentAttr(SResource["ResourceSerializer"]):
     def setup_types(self) -> None:
         super().setup_types()
@@ -786,6 +816,7 @@ class ResourceSerializer(Serializer[Resource], resource=Resource):
 
     keyname = SColumn(read=ResourceScope.read, write=ResourceScope.update)
     display_name = SColumn(read=ResourceScope.read, write=ResourceScope.update, required=True)
+    icon = IconAttr(read=ResourceScope.read, write=None)
 
     description = DescriptionAttr(read=ResourceScope.read, write=ResourceScope.update)
 

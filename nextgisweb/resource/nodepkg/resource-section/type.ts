@@ -8,6 +8,7 @@ import type { Attributes } from "../api/resource-attr";
 export const DefaultResourceSectionAttrs = [
   ["resource.cls"],
   ["resource.display_name"],
+  ["resource.icon"],
   ["resource.owner_user"],
   ["resource.creation_date"],
 ] as const satisfies Attributes;

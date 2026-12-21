@@ -92,7 +92,7 @@ def resource_breadcrumb(obj, request: Request):
             Breadcrumb(
                 label=obj.display_name,
                 link=request.route_url("resource.show", id=obj.id),
-                icon=f"rescls-{obj.cls}",
+                icon=obj.icon(),
             ),
             obj.parent,
         )

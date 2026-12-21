@@ -443,17 +443,12 @@ for (const [comp, compDir] of Object.entries(config.env.components)) {
   if (!fs.existsSync(iconDir)) continue;
 
   const mod = ["@nextgisweb", comp.replace("_", "-"), "icon", "*"].join("/");
-  const resourceDir = path.join(iconDir, "resource");
-  for (const fn of globSync("**/*.svg", {
+  for (const _ of globSync("**/*.svg", {
     cwd: iconDir,
     absolute: true,
   })) {
-    if (fn.startsWith(resourceDir)) {
-      const id = fn.replace(/.*\/(\w+)\.svg$/, (m, n) => `icon-rescls-${n}`);
-      sharedIconIds[fn] = id;
-    } else if (!iconTypeDefs.includes(mod)) {
-      iconTypeDefs.push(mod);
-    }
+    iconTypeDefs.push(mod);
+    break;
   }
 }
 
@@ -464,7 +459,10 @@ for (const [collection, ...rest] of config.jsrealm.icons) {
   } else {
     const compDir = path.resolve(config.env.components[collection]);
     const fn = path.join(compDir, "icon", ...suf) + ".svg";
-    const id = `icon-${collection}-${suf.join("-")}`;
+
+    // Icon ID generation must match Python implementation in nextgisweb.jsrealm.icon!
+    const id = `icon-${collection}-${suf.map((i) => i.replace("/", "-")).join("-")}`;
+
     sharedIconIds[fn] = id;
   }
 }

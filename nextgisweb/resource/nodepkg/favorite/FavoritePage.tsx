@@ -16,7 +16,7 @@ import {
 import { gettext, gettextf } from "@nextgisweb/pyramid/i18n";
 import { Translated } from "@nextgisweb/pyramid/i18n/translated";
 import { PageTitle } from "@nextgisweb/pyramid/layout";
-import { resources } from "@nextgisweb/resource/blueprint";
+import { resourceIconId, resources } from "@nextgisweb/resource/blueprint";
 import type * as apitype from "@nextgisweb/resource/type/api";
 
 import IconFavoriteOutline from "@nextgisweb/icon/material/star";
@@ -131,7 +131,7 @@ function ResourceRow({
     >
       <td className="dn">
         <div>
-          <SvgIcon icon={`rescls-${resource.cls}`} />
+          <SvgIcon icon={resourceIconId(resource.cls)} />
           {resource.dn}
         </div>
       </td>

@@ -53,6 +53,7 @@ from nextgisweb.feature_layer.versioning import (
 )
 from nextgisweb.file_upload import FileUpload, FileUploadRef
 from nextgisweb.file_upload.exception import UnsupportedFile
+from nextgisweb.jsrealm import icon
 from nextgisweb.layer import IBboxLayer
 from nextgisweb.resource import (
     CRUTypes,
@@ -170,6 +171,12 @@ class VectorLayer(
 
     __field_class__ = VectorLayerField
 
+    __icon_geometry_type = {
+        i: icon(f"resource/vector_layer-{GEOM_TYPE.base_type[i].lower()}")
+        for i in GEOM_TYPE.enum
+        if i != GEOM_TYPE.NONE
+    }
+
     def __init__(self, *args: Any, **kwagrs: Any) -> None:
         if "tbl_uuid" not in kwagrs:
             kwagrs["tbl_uuid"] = uuid_hex()
@@ -178,6 +185,9 @@ class VectorLayer(
     @classmethod
     def check_parent(cls, parent: Resource) -> bool:
         return isinstance(parent, ResourceGroup)
+
+    def icon(self) -> str:
+        return self.__icon_geometry_type.get(self.geometry_type) or super().icon()
 
     def get_info(self) -> tuple[tuple[TrStr, Any]]:
         return super().get_info() + (

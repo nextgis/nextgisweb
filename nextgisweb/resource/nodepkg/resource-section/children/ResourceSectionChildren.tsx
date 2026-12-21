@@ -181,7 +181,7 @@ export function ResourceSectionChildren({
         render={(value, record) => (
           <SvgIconLink
             href={routeURL("resource.show", record.resourceId)}
-            icon={`rescls-${record.cls}`}
+            icon={record.icon}
           >
             {value}
           </SvgIconLink>

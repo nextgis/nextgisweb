@@ -89,6 +89,8 @@ class GEOM_TYPE:
         MULTIPOLYGONZ,
     )
 
+    base_type = {i: i.removeprefix("MULTI").removesuffix("Z") for i in enum}
+
 
 GEOM_TYPE_OGR_2_GEOM_TYPE = dict(zip(GEOM_TYPE_OGR, GEOM_TYPE.enum))
 GEOM_TYPE_2_WKB_TYPE = dict(zip(GEOM_TYPE.enum, GEOM_TYPE_OGR))

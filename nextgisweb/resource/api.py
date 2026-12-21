@@ -59,6 +59,7 @@ class BlueprintResource(Struct):
     base_classes: list[ResourceCls]
     interfaces: list[ResourceInterfaceIdentity]
     scopes: list[ResourceScopeIdentity]
+    icon: str
     category: ResourceCategoryIdentity
     order: int
 
@@ -107,6 +108,7 @@ def blueprint(request: Request) -> Blueprint:
                 ),
                 interfaces=[i.__name__ for i in cls.implemented_interfaces()],
                 scopes=list(cls.scope.keys()),
+                icon=cls.cls_icon,
                 category=cls.cls_category.identity,
                 order=cls.cls_order,
             )
