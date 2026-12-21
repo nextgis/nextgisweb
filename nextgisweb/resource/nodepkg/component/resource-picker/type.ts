@@ -11,6 +11,7 @@ import type { ResourcePickerStore } from "./store/ResourcePickerStore";
 
 export const ResourcePickerDefaultAttrs = [
   ["resource.cls"],
+  ["resource.icon"],
   ["resource.parent"],
   ["resource.keyname"],
   ["resource.children"],

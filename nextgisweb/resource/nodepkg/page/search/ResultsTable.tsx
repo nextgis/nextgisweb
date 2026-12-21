@@ -36,6 +36,7 @@ function getContainerHeight(element: HTMLDivElement | null): number {
 interface Row {
   key: number;
   id: number;
+  icon: string;
   display_name: string;
   cls: ResourceCls;
   owner: string;
@@ -116,6 +117,7 @@ export const ResultsTable = observer<{ store: ResourceSearchStore }>(
           id: r.id,
           display_name: r.display_name,
           cls: r.cls,
+          icon: r.icon,
           owner: ownerName,
           creationDate: r.creation_date ?? null,
           source: item,
@@ -145,7 +147,7 @@ export const ResultsTable = observer<{ store: ResourceSearchStore }>(
             <div className="ngw-resource-search-name-cell">
               <a href={url} className="title">
                 <ResourceIcon
-                  identity={row.cls}
+                  icon={row.icon}
                   style={{ width: 16, height: 16, verticalAlign: "middle" }}
                 />{" "}
                 {row.display_name}

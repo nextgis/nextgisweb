@@ -63,9 +63,15 @@ export function DeletePage({
   const sortedData = useMemo(() => {
     if (data && labelData)
       return sortBy(
-        Object.entries(data.affected.resources).map(([cls, count]) => {
-          const pb = labelData?.resources[cls as ResourceCls];
-          return { cls, count, label: pb.label, order: pb.order };
+        Object.entries(data.affected.resources).map(([clsStr, count]) => {
+          const cls = clsStr as ResourceCls;
+          const pb = labelData?.resources[cls];
+          return {
+            cls,
+            count,
+            label: pb.label,
+            order: pb.order,
+          };
         }),
         ["order", "label"]
       );
@@ -121,7 +127,7 @@ export function DeletePage({
             {sortedData.map(({ cls, count, label }) => (
               <div key={cls}>
                 <ResourceIcon
-                  identity={cls as ResourceCls}
+                  identity={cls}
                   style={{
                     width: "16px",
                     height: "16px",
