@@ -221,8 +221,14 @@ function ResourcePickerChildrenInner<V extends SelectValue = SelectValue>({
         render: (_, item: PickerResource) => {
           const displayName = item.get("resource.display_name");
           const cls = item.get("resource.cls");
+          const icon = item.get("resource.icon");
           return (
-            <ResourceLabel label={displayName} resourceId={item.id} cls={cls} />
+            <ResourceLabel
+              label={displayName}
+              resourceId={item.id}
+              icon={icon}
+              cls={cls}
+            />
           );
         },
       },

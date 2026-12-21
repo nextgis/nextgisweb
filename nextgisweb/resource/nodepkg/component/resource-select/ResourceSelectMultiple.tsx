@@ -90,7 +90,7 @@ const ResourceSelectMultiple = ({
           <ResourceLabel
             label={row.get("resource.display_name")}
             resourceId={row.id}
-            cls={row.get("resource.cls")}
+            icon={row.get("resource.icon")}
           />
         );
       },

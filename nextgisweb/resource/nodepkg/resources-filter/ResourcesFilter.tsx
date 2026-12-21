@@ -50,7 +50,7 @@ const resourcesToOptions = (resourcesInfo: CompositeRead[]) => {
           }}
           title={resource.display_name}
         >
-          <ResourceIcon identity={resource.cls} />
+          <ResourceIcon resource={resource} />
           <Typography.Text ellipsis>{resource.display_name}</Typography.Text>
         </div>
       ),
