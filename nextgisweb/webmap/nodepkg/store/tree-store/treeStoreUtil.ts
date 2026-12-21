@@ -116,7 +116,7 @@ export function updateItemVisibility(
     }
   } else if (options?.cascade === "ancestors") {
     setParentsVisibility(store, [itemId], visibility);
-  } else if (visibility && item.isLayer()) {
+  } else if (visibility) {
     setParentsVisibility(store, [itemId], true);
   }
 }
