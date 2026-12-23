@@ -1,4 +1,3 @@
-import sys
 from subprocess import CalledProcessError, check_output
 
 from setuptools import find_packages, setup
@@ -7,28 +6,20 @@ with open("VERSION") as fd:
     VERSION = fd.read().rstrip()
 
 
-# Provide the required GDAL and Numpy versions for docker.py as a single source
-# of truth, ensuring compatibility with GDAL installation, where Numpy must be
-# pre-installed.
-
-try:
-    gv = check_output(["gdal-config", "--version"], universal_newlines=True).strip()
-    gdal_spec = f"gdal=={gv}.*"
-except CalledProcessError:
-    gdal_spec = "gdal"
-
-numpy_spec = "numpy"
-
-if __name__ == "__main__" and len(sys.argv) >= 2 and sys.argv[1] == "gdal_numpy_spec":
-    print(f"{gdal_spec} {numpy_spec}")
-    sys.exit(0)
+def gdal_requirement():
+    spec = ">=3.12"
+    try:
+        gv = check_output(["gdal-config", "--version"], universal_newlines=True).strip()
+    except CalledProcessError:
+        pass
+    else:
+        spec = f"=={gv}.*,{spec}"
+    return f"gdal{spec}"
 
 
 requires = [
-    gdal_spec,
-    numpy_spec,
+    gdal_requirement(),
     "affine==2.4.0",
-    "openai==2.45.0",
     "babel==2.18.0",
     "cachetools==7.0.6",
     "defusedxml==0.7.1",
@@ -37,12 +28,15 @@ requires = [
     "humanize==4.15.0",
     "laspy[lazrs]==2.7.0",
     "lxml>5.0,<6.1",
-    "nh3==0.3.4",
     "mako==1.3.11",
     "msgspec==0.21.1",
+    "nextgisweb-mvt",
+    "nh3==0.3.4",
+    "numpy>=2.3.0,<3",
+    "openai==2.45.0",
     "passlib==1.7.4",
-    "pillow==12.2.0",
     "pillow-heif==1.3.0",
+    "pillow==12.2.0",
     "poeditor",
     "psutil==7.2.2",
     "psycopg[c]==3.3.4",
@@ -59,10 +53,9 @@ requires = [
     "ua-parser[re2]==1.0.*",
     "waitress==3.0.2",
     "zipstream-new==1.1.8",
-    "zope.sqlalchemy==4.1",
-    "zope.interface==8.3",
     "zope.event==6.1",
-    "nextgisweb-mvt",
+    "zope.interface==8.3",
+    "zope.sqlalchemy==4.1",
 ]
 
 extras_require = {
