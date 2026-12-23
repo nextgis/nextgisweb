@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 import transaction
+from lxml import etree
 from PIL import Image, ImageStat
 
 from nextgisweb.pyramid.test import WebTestApp
@@ -13,6 +14,7 @@ from nextgisweb.wmsserver import Layer as WMSServiceLayer
 from nextgisweb.wmsserver import Service as WMSService
 
 from .. import WMSConnection, WMSLayer
+from ..wmts import read_capabilities
 
 data_raster_layer = Path(raster_layer_test.__file__).parent / "data"
 
@@ -105,3 +107,91 @@ def _color(img, tolerance=None):
         if (b[0] != b[1]) if tolerance is None else (abs(b[0] - b[1]) > tolerance):
             return None
     return tuple(b[0] for b in extrema)
+
+
+@pytest.mark.parametrize(
+    "crs, corner, bbox, expected_corner, expected_bbox",
+    [
+        pytest.param(
+            "urn:ogc:def:crs:EPSG::4326",
+            "90 -180",
+            ("-10 20", "30 40"),
+            (-180.0, 90.0),
+            (20.0, -10.0, 40.0, 30.0),
+            id="urn-4326",
+        ),
+        pytest.param(
+            "http://www.opengis.net/def/crs/EPSG/0/4326",
+            "90 -180",
+            ("-10 20", "30 40"),
+            (-180.0, 90.0),
+            (20.0, -10.0, 40.0, 30.0),
+            id="url-4326",
+        ),
+        pytest.param(
+            "EPSG:4326",
+            "-180 90",
+            ("20 -10", "40 30"),
+            (-180.0, 90.0),
+            (20.0, -10.0, 40.0, 30.0),
+            id="short-4326",
+        ),
+        pytest.param(
+            "urn:ogc:def:crs:EPSG::3857",
+            "-20037508.342789244 20037508.342789244",
+            None,
+            (-20037508.342789244, 20037508.342789244),
+            None,
+            id="urn-3857",
+        ),
+    ],
+)
+def test_read_capabilities_axis_order(crs, corner, bbox, expected_corner, expected_bbox):
+    ns_wmts = "http://www.opengis.net/wmts/1.0"
+    ns_ows = "http://www.opengis.net/ows/1.1"
+
+    if bbox is not None:
+        el_bbox = (
+            f'<ows:BoundingBox crs="{crs}">'
+            f"<ows:LowerCorner>{bbox[0]}</ows:LowerCorner>"
+            f"<ows:UpperCorner>{bbox[1]}</ows:UpperCorner>"
+            f"</ows:BoundingBox>"
+        )
+    else:
+        el_bbox = ""
+
+    root = etree.fromstring(
+        f"""
+<Capabilities xmlns="{ns_wmts}" xmlns:ows="{ns_ows}">
+  <Contents>
+    <Layer>
+      <ows:Identifier>layer</ows:Identifier>
+      <ows:Title>Layer</ows:Title>
+      {el_bbox}
+      <Format>image/png</Format>
+      <TileMatrixSetLink><TileMatrixSet>grid</TileMatrixSet></TileMatrixSetLink>
+      <Style isDefault="true"><ows:Identifier>default</ows:Identifier></Style>
+    </Layer>
+    <TileMatrixSet>
+      <ows:Identifier>grid</ows:Identifier>
+      <ows:SupportedCRS>{crs}</ows:SupportedCRS>
+      <TileMatrix>
+        <ows:Identifier>0</ows:Identifier>
+        <ScaleDenominator>279541132.0143589</ScaleDenominator>
+        <TopLeftCorner>{corner}</TopLeftCorner>
+        <TileWidth>256</TileWidth>
+        <TileHeight>256</TileHeight>
+        <MatrixWidth>2</MatrixWidth>
+        <MatrixHeight>1</MatrixHeight>
+      </TileMatrix>
+    </TileMatrixSet>
+  </Contents>
+</Capabilities>
+""".encode()
+    )
+
+    caps = read_capabilities(root)
+    tmx = caps.tmx_sets["grid"].tmxs[0]
+    assert (tmx.left, tmx.top) == expected_corner
+    if expected_bbox is not None:
+        assert caps.layers["layer"].bbox == pytest.approx(expected_bbox)

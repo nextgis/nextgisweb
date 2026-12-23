@@ -128,6 +128,7 @@ class TileFetcher:
                 verify=verify,
                 headers={"User-Agent": self._user_agent},
                 limits=Limits(max_keepalive_connections=self._max_keepalive_connections),
+                follow_redirects=True,
                 http2=True,
             )
 
