@@ -77,10 +77,7 @@ def _parse_crs(value: str) -> tuple[int, bool]:
     srid, axis_xy = parse_srs(value)
     if axis_xy:
         return srid, False
-    try:
-        sr = sr_from_epsg(srid)
-    except RuntimeError, SpatialReferenceError:
-        return srid, False
+    sr = sr_from_epsg(srid)
     return srid, bool(sr.EPSGTreatsAsLatLong() or sr.EPSGTreatsAsNorthingEasting())
 
 
