@@ -5,6 +5,7 @@ from lxml.etree import Element
 from msgspec import Struct, convert, field, to_builtins
 
 from nextgisweb.lib.geometry import Geometry, Transformer
+from nextgisweb.lib.osrhelper import SpatialReferenceError, sr_from_epsg
 from nextgisweb.lib.ows import parse_srs
 
 from nextgisweb.spatial_ref_sys import SRS, WKT_EPSG_4326
@@ -61,6 +62,18 @@ class WMTSCapabilities(Struct):
         return to_builtins(self)
 
 
+def _parse_crs(value: str) -> tuple[int, bool]:
+    """Parse CRS and check if coordinates are given in northing-first order"""
+    srid, axis_xy = parse_srs(value)
+    if axis_xy:
+        return srid, False
+    try:
+        sr = sr_from_epsg(srid)
+    except RuntimeError, SpatialReferenceError:
+        return srid, False
+    return srid, bool(sr.EPSGTreatsAsLatLong() or sr.EPSGTreatsAsNorthingEasting())
+
+
 def read_capabilities(root: Element) -> WMTSCapabilities:
     el_contents = find_tag(root, "Contents", must=True)
 
@@ -68,14 +81,16 @@ def read_capabilities(root: Element) -> WMTSCapabilities:
     for el_tmx_set in find_tags(el_contents, "TileMatrixSet"):
         set_identifier = _text(find_tag(el_tmx_set, "Identifier", must=True))
         crs = _text(find_tag(el_tmx_set, "SupportedCRS", must=True))
-        srid = parse_srs(crs)[0]
+        srid, axis_yx = _parse_crs(crs)
 
         tmxs = []
         for el_tmx in find_tags(el_tmx_set, "TileMatrix"):
             identifier = _text(find_tag(el_tmx, "Identifier", must=True))
             scale_denom = _text_float(find_tag(el_tmx, "ScaleDenominator", must=True))
             top_left_corner = _text(find_tag(el_tmx, "TopLeftCorner", must=True))
-            left, top = map(float, top_left_corner.split(" ", maxsplit=1))
+            left, top = map(float, top_left_corner.split())
+            if axis_yx:
+                left, top = top, left
             tile_width = _text_int(find_tag(el_tmx, "TileWidth", must=True))
             tile_height = _text_int(find_tag(el_tmx, "TileHeight", must=True))
             matrix_width = _text_int(find_tag(el_tmx, "MatrixWidth", must=True))
@@ -109,18 +124,23 @@ def read_capabilities(root: Element) -> WMTSCapabilities:
         tmx_set_identifier = _text(find_tag(el_tmx_set_link, "TileMatrixSet", must=True))
         assert tmx_set_identifier in tmx_sets
 
+        # WGS84BoundingBox is always in longitude-latitude order
         el_bbox = find_tag(el_layer, "WGS84BoundingBox")
         if el_bbox is not None:
-            bbox_epsg = 4326
+            bbox_epsg, bbox_axis_yx = 4326, False
         else:
             el_bbox = find_tag(el_layer, "BoundingBox")
             if el_bbox is not None:
-                bbox_epsg = parse_srs(el_bbox.attrib["crs"])[0]
+                bbox_epsg, bbox_axis_yx = _parse_crs(el_bbox.attrib["crs"])
         if el_bbox is None:
             bbox = (-180.0, -90.0, 180.0, 90.0)
         else:
-            minx, miny = map(float, _text(find_tag(el_bbox, "LowerCorner", must=True)).split(" "))
-            maxx, maxy = map(float, _text(find_tag(el_bbox, "UpperCorner", must=True)).split(" "))
+            el_lower = find_tag(el_bbox, "LowerCorner", must=True)
+            el_upper = find_tag(el_bbox, "UpperCorner", must=True)
+            minx, miny = map(float, _text(el_lower).split())
+            maxx, maxy = map(float, _text(el_upper).split())
+            if bbox_axis_yx:
+                minx, miny, maxx, maxy = miny, minx, maxy, maxx
             bbox = (minx, miny, maxx, maxy)
             if bbox_epsg != 4326:
                 bbox_geom = Geometry.from_box(*bbox)
