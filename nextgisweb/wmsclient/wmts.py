@@ -42,12 +42,22 @@ class TileMatrixSet(Struct):
     srid: int
     tmxs: list[TileMatrix]
 
-    def lookup(self, scale_denom: float, coeff_overzoom: float) -> TileMatrix | None:
-        for tmx in reversed(self.tmxs):
+    def lookup(self, scale_denom: float, coeff: float) -> TileMatrix | None:
+        finer = coarser = None
+        for tmx in self.tmxs:  # Sorted by scale denom, finest first
             if tmx.scale_denom < scale_denom:
-                if scale_denom / tmx.scale_denom > coeff_overzoom:
-                    return None
-                return tmx
+                finer = tmx
+            else:
+                coarser = tmx
+                break
+
+        # Prefer downscaling a finer matrix, fall back to upscaling a coarser
+        # one, as gaps between matrices can be larger than coeff
+        if finer is not None and scale_denom / finer.scale_denom <= coeff:
+            return finer
+        if coarser is not None and coarser.scale_denom / scale_denom <= coeff:
+            return coarser
+        return None
 
 
 class WMTSCapabilities(Struct):

@@ -14,7 +14,7 @@ from nextgisweb.wmsserver import Layer as WMSServiceLayer
 from nextgisweb.wmsserver import Service as WMSService
 
 from .. import WMSConnection, WMSLayer
-from ..wmts import read_capabilities
+from ..wmts import TileMatrix, TileMatrixSet, read_capabilities
 
 data_raster_layer = Path(raster_layer_test.__file__).parent / "data"
 
@@ -195,3 +195,37 @@ def test_read_capabilities_axis_order(crs, corner, bbox, expected_corner, expect
     assert (tmx.left, tmx.top) == expected_corner
     if expected_bbox is not None:
         assert caps.layers["layer"].bbox == pytest.approx(expected_bbox)
+
+
+@pytest.mark.parametrize(
+    "scale_denom, expected",
+    [
+        pytest.param(90000, "4", id="finer"),
+        pytest.param(21450, "5", id="gap-coarser"),
+        pytest.param(15000, "6", id="gap-finer"),
+        pytest.param(7000, "6", id="overzoom"),
+        pytest.param(4000, None, id="overzoom-limit"),
+        pytest.param(200000, None, id="underzoom-limit"),
+    ],
+)
+def test_tile_matrix_set_lookup(scale_denom, expected):
+    def tmx(identifier, scale_denom):
+        return TileMatrix(
+            identifier=identifier,
+            scale_denom=scale_denom,
+            top=0,
+            left=0,
+            tile_width=256,
+            tile_height=256,
+            matrix_width=1,
+            matrix_height=1,
+        )
+
+    # Uneven scale denominators: 23623 to 9449 is a 2.5x gap
+    tmx_set = TileMatrixSet(
+        srid=2177,
+        tmxs=[tmx("6", 9449.42), tmx("5", 23623.56), tmx("4", 47247.12)],
+    )
+
+    result = tmx_set.lookup(scale_denom, 2.0)
+    assert (result.identifier if result else None) == expected
