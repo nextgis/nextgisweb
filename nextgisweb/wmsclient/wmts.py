@@ -5,7 +5,7 @@ from lxml.etree import Element
 from msgspec import Struct, convert, field, to_builtins
 
 from nextgisweb.lib.geometry import Geometry, Transformer
-from nextgisweb.lib.osrhelper import SpatialReferenceError, sr_from_epsg
+from nextgisweb.lib.osrhelper import sr_from_epsg
 from nextgisweb.lib.ows import parse_srs
 
 from nextgisweb.spatial_ref_sys import SRS, WKT_EPSG_4326
@@ -77,10 +77,7 @@ def _parse_crs(value: str) -> tuple[int, bool]:
     srid, axis_xy = parse_srs(value)
     if axis_xy:
         return srid, False
-    try:
-        sr = sr_from_epsg(srid)
-    except RuntimeError, SpatialReferenceError:
-        return srid, False
+    sr = sr_from_epsg(srid)
     return srid, bool(sr.EPSGTreatsAsLatLong() or sr.EPSGTreatsAsNorthingEasting())
 
 
