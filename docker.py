@@ -37,13 +37,6 @@ def on_package_files(event: AppImage.on_package_files) -> None:
 
 @AppImage.on_virtualenv.handler
 def on_virtualenv(event: AppImage.on_virtualenv) -> None:
-    event.prologue(
-        f"{event.pip} install setuptools packaging",
-        f"gdal_numpy_spec=$(cd package/nextgisweb; {event.path}/bin/python setup.py gdal_numpy_spec)",
-        f"{event.pip} install \"$(echo $gdal_numpy_spec | cut -d ' ' -f 2)\"",
-        f"{event.pip} install --no-build-isolation \"$(echo $gdal_numpy_spec | cut -d ' ' -f 1)\"",
-    )
-
     # Build native MVT encoder from source with a temporary Rust toolchain, which is removed in the
     # same layer. The toolchain version is pinned by rust-toolchain.toml.
     event.rust_configure()
