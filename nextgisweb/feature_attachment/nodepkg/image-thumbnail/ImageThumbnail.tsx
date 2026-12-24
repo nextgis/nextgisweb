@@ -9,8 +9,6 @@ import type { DataSource } from "../attachment-editor/type";
 import { AttachmentPreviewContext } from "./component/AttachmentPreviewGroup";
 import { getImageURL } from "./util/getImageURL";
 
-import "./ImageThumbnail.less";
-
 export type ImageThumbnailProps = {
   attachment: DataSource;
   resourceId: number;

@@ -60,6 +60,7 @@ export interface PluginMenuItem {
   icon: ReactNode;
   title: string;
   order?: number;
+  disabled?: () => boolean;
   onClick?: () => void;
 }
 

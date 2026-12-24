@@ -1,14 +1,37 @@
-.ngw-feature-attachment-image-thumbnail-preview .ngw-preview-img-wrapper {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  width: 100%;
-  height: 100%;
-}
+.ngw-feature-attachment-image-thumbnail-preview {
+  .ant-image-preview-mask {
+    background-color: #333;
+  }
 
-.ngw-feature-attachment-image-thumbnail-preview
-  .ngw-preview-img-wrapper
-  .ant-image-preview-img {
-  max-width: 100%;
-  max-height: 100%;
+  .ant-image-preview-close {
+    inset-block-start: 12px;
+    inset-inline-end: 12px;
+  }
+
+  .ant-image-preview-footer {
+    inset-block-end: 12px;
+  }
+
+  .ant-image-preview-body:has(img) {
+    padding-inline: 40px;
+    padding-block: 40px 90px;
+
+    > .ant-image-preview-img {
+      max-width: 100%;
+      max-height: 100%;
+    }
+  }
+
+  .ngw-preview-img-wrapper {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 100%;
+    height: 100%;
+
+    .ant-image-preview-img {
+      max-width: 100%;
+      max-height: 100%;
+    }
+  }
 }

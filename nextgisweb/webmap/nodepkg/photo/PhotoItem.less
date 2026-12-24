@@ -1,0 +1,39 @@
+.ngw-webmap-photo-item {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  border: 1px solid var(--divider-color);
+  border-radius: 10px;
+  background-color: var(--divider-color);
+  width: var(--photo-size);
+  height: var(--photo-size);
+  overflow: hidden;
+
+  > .preview {
+    width: 100%;
+    height: 100%;
+
+    > .image {
+      height: 100%;
+      object-fit: cover;
+      color: transparent;
+    }
+
+    > .cover {
+      transition: opacity 100ms;
+      font-size: 32px;
+    }
+  }
+
+  .placeholder {
+    display: grid;
+    position: absolute;
+    place-items: center;
+    inset: 0;
+
+    > svg.icon {
+      color: var(--icon-color);
+      font-size: 32px;
+    }
+  }
+}

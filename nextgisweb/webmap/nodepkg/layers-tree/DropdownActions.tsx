@@ -3,13 +3,13 @@ import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { ReactElement } from "react";
 
 import { Divider, Dropdown } from "@nextgisweb/gui/antd";
-import type { MenuProps } from "@nextgisweb/gui/antd";
 import { CentralLoading } from "@nextgisweb/gui/component";
 import { SvgIcon } from "@nextgisweb/gui/svg-icon";
 import { useAbortController } from "@nextgisweb/pyramid/hook";
 
 import { useDisplayContext } from "../display/context";
 import type { TreeItemStore } from "../store/tree-store/TreeItemStore";
+import type { PluginMenuItem } from "../type";
 
 import MoreVertIcon from "@nextgisweb/icon/material/more_vert/outline";
 
@@ -23,8 +23,10 @@ interface DropdownActionsProps {
   setUpdate: (update: boolean) => void;
 }
 
+type DropdownItem = PluginMenuItem & { key: string };
+
 interface DropdownPluginsProps {
-  menuItems: MenuProps["items"];
+  menuItems: DropdownItem[];
   customMenuItems: ReactElement[];
   onOpenChange?: () => void;
 }
@@ -34,7 +36,11 @@ const DropdownPlugins = observer(
     return (
       <Dropdown
         menu={{
-          items: menuItems,
+          items: menuItems.map(({ title, disabled, ...item }) => ({
+            ...item,
+            label: title,
+            disabled: disabled?.(),
+          })),
           onClick: ({ domEvent }) => {
             domEvent.stopPropagation();
           },
@@ -89,7 +95,7 @@ export function DropdownActions(props: DropdownActionsProps) {
   const { display } = useDisplayContext();
   const { makeSignal } = useAbortController();
 
-  const [menuItems, setMenuItems] = useState<MenuProps["items"]>([]);
+  const [menuItems, setMenuItems] = useState<DropdownItem[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [customMenuItems, setCustomMenuItems] = useState<ReactElement[]>([]);
 
@@ -114,9 +120,7 @@ export function DropdownActions(props: DropdownActionsProps) {
       if (canceledRef.current) return;
       const plugins = display.availablePlugins;
 
-      const newMenuItems: (NonNullable<MenuProps["items"]>[number] & {
-        order?: number;
-      })[] = [];
+      const newMenuItems: DropdownItem[] = [];
       const newCustomMenuItems: ReactElement[] = [];
 
       for (const keyPlugin in plugins) {
@@ -136,10 +140,8 @@ export function DropdownActions(props: DropdownActionsProps) {
 
         if (pluginInfo.enabled) {
           if (plugin.getMenuItem) {
-            const { icon, title, onClick, order } = plugin.getMenuItem(
-              nodeData,
-              pluginRunOptions
-            );
+            const { icon, title, onClick, order, disabled } =
+              plugin.getMenuItem(nodeData, pluginRunOptions);
             const onClick_ = async () => {
               if (plugin) {
                 if (onClick) {
@@ -157,6 +159,7 @@ export function DropdownActions(props: DropdownActionsProps) {
             newMenuItems.push({
               key: keyPlugin,
               order,
+              disabled,
               onClick: onClick_,
               icon:
                 typeof icon === "string" ? (
@@ -164,7 +167,7 @@ export function DropdownActions(props: DropdownActionsProps) {
                 ) : (
                   icon
                 ),
-              label: title,
+              title,
             });
           } else if (render) {
             newCustomMenuItems.push(

@@ -248,7 +248,7 @@ export class Display {
         MapPlugin | { default: MapPlugin }
       >;
       pluginLoader.then((pluginInfo) => {
-        if (!pluginInfo) {
+        if (!pluginInfo || this.plugins[key]) {
           return;
         }
 
