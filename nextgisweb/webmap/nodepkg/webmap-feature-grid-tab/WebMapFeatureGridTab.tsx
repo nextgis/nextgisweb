@@ -2,7 +2,7 @@ import { runInAction } from "mobx";
 import { observer } from "mobx-react-lite";
 import Feature from "ol/Feature";
 import WKT from "ol/format/WKT";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { FeatureGrid } from "@nextgisweb/feature-layer/feature-grid/FeatureGrid";
 import { FeatureGridStore } from "@nextgisweb/feature-layer/feature-grid/FeatureGridStore";
@@ -11,7 +11,6 @@ import type { NgwExtent } from "@nextgisweb/feature-layer/type/api";
 import { message } from "@nextgisweb/gui/antd";
 import type { NoticeType } from "@nextgisweb/gui/antd";
 import { route } from "@nextgisweb/pyramid/api/route";
-import { useInjection } from "@nextgisweb/pyramid/di";
 import { useAbortController } from "@nextgisweb/pyramid/hook";
 import { gettext } from "@nextgisweb/pyramid/i18n";
 import FilterExtentBtn from "@nextgisweb/webmap/filter-extent-btn";
@@ -23,8 +22,6 @@ import { useDisplayContext } from "../display/context";
 import type { PluginBase } from "../plugin/PluginBase";
 import type { FeatureLayerWebMapPluginConfig } from "../plugin/type";
 import type { TreeLayerStore } from "../store/tree-store/TreeItemStore";
-
-import { featureGridInjection } from "./featureGridInjection";
 
 import GoToIcon from "@nextgisweb/icon/material/center_focus_weak";
 
@@ -65,17 +62,11 @@ export const WebMapFeatureGridTab = observer(
     const { layerId, filter, lastSyncedAt } = item;
     const filterRef = useRef(filter);
     const { display } = useDisplayContext();
-    const featureGrids = useInjection(featureGridInjection);
 
     const [editorProps] = useState(() => ({ showGeometryTab: false }));
 
     const [messageApi, contextHolder] = message.useMessage();
     const { makeSignal } = useAbortController();
-
-    const reloadLayer = useCallback(
-      () => display.reloadResourceLayers(layerId),
-      [display, layerId]
-    );
 
     const store = useMemo(() => {
       const item = Object.values(
@@ -103,8 +94,6 @@ export const WebMapFeatureGridTab = observer(
         cleanSelectedOnFilter: false,
         canCreate: false,
         globalFilterExpression: filterRef.current ?? undefined,
-        onDelete: reloadLayer,
-        onSave: reloadLayer,
 
         onOpen: ({ featureId, resourceId }) => {
           display.identify.identifyFeatureByAttrValue(
@@ -207,7 +196,7 @@ export const WebMapFeatureGridTab = observer(
       });
 
       return store;
-    }, [display, layerId, messageApi, plugin.identity, reloadLayer]);
+    }, [display, layerId, messageApi, plugin.identity]);
 
     const storeRef = useRef(store);
 
@@ -230,12 +219,6 @@ export const WebMapFeatureGridTab = observer(
         }
       });
     }, [lastSyncedAt, makeSignal]);
-
-    useEffect(() => {
-      if (store) {
-        return featureGrids.register(store);
-      }
-    }, [featureGrids, store]);
 
     useEffect(() => {
       if (!store) return;

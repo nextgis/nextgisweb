@@ -8,6 +8,7 @@ import { useAbortController } from "@nextgisweb/pyramid/hook";
 import { useRouteGet } from "@nextgisweb/pyramid/hook/useRouteGet";
 import { gettext } from "@nextgisweb/pyramid/i18n";
 
+import { useFeatureLayer } from "../feature-changes";
 import type { FeatureEditorWidgetProps } from "../feature-editor/type";
 
 import { FeatureGridActions } from "./FeatureGridActions";
@@ -53,6 +54,8 @@ export const FeatureGrid = observer(
       bumpVersion,
       onSelect,
     } = store;
+
+    useFeatureLayer(id, { onChange: bumpVersion });
 
     const { data: totalData, refresh: refreshTotal } = useRouteGet(
       "feature_layer.feature.count",

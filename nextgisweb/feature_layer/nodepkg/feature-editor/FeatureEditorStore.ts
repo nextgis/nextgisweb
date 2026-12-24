@@ -19,6 +19,7 @@ import { AbortControllerHelper } from "@nextgisweb/pyramid/util/abort";
 import type { CompositeRead } from "@nextgisweb/resource/type/api";
 
 import type { NgwAttributeValue } from "../attribute-editor/type";
+import { getFeatureLayer } from "../feature-changes";
 import type {
   EditorStore,
   FeatureItemExtensions,
@@ -194,23 +195,13 @@ export class FeatureEditorStore {
   async save(): Promise<CompositeRead | undefined> {
     try {
       this.setSaving(true);
+      const layer = getFeatureLayer(this.resourceId);
       const json = this.preparePayload();
+      const query = { dt_format: "iso", geom_null: true } as const;
       if (typeof this.featureId !== "number") {
-        await route("feature_layer.feature.collection", {
-          id: this.resourceId,
-        }).patch({
-          // @ts-expect-error TODO: define patch payload for feature_layer.feature.collection
-          json: [json],
-          query: { dt_format: "iso", geom_null: true },
-        });
+        await layer.create(json, query);
       } else {
-        await route("feature_layer.feature.item", {
-          id: this.resourceId,
-          fid: this.featureId,
-        }).put({
-          query: { dt_format: "iso", geom_null: true },
-          json,
-        });
+        await layer.update(this.featureId, json, query);
       }
 
       this._abort();

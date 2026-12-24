@@ -1,4 +1,4 @@
-import { route } from "@nextgisweb/pyramid/api";
+import { getFeatureLayer } from "../../feature-changes";
 
 export interface DeleteFeaturesOptions {
   resourceId: number;
@@ -14,17 +14,12 @@ export async function deleteFeatures({
   resourceId,
   featureIds,
 }: DeleteFeaturesOptions): Promise<unknown> {
-  return route("feature_layer.feature.collection", resourceId).delete({
-    json: featureIds.map((id) => ({ id })),
-  });
+  return getFeatureLayer(resourceId).delete(featureIds);
 }
 
 export function deleteFeature({
   resourceId,
   featureId,
 }: DeleteFeatureOptions): Promise<unknown> {
-  return route("feature_layer.feature.item", {
-    id: resourceId,
-    fid: featureId,
-  }).delete();
+  return getFeatureLayer(resourceId).delete(featureId);
 }

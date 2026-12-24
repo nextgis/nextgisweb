@@ -1,21 +1,16 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { debounce } from "lodash-es";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
 
 import type { FilterExpressionString } from "@nextgisweb/feature-layer/feature-filter/type";
 import { assert } from "@nextgisweb/jsrealm/error";
-import { useAbortController } from "@nextgisweb/pyramid/hook/useAbortController";
+import { useAbortController, useDebounce } from "@nextgisweb/pyramid/hook";
 import { LoaderCache } from "@nextgisweb/pyramid/util/loader";
 
 import type { FetchFeaturesOptions } from "../api/fetchFeatures";
 import type { FeatureAttrs, FeatureLayerFieldCol, OrderBy } from "../type";
 import { createCacheKey } from "../util/createCacheKey";
 import { fetchWrapper } from "../util/fetchWrapper";
-
-const debouncedFn = debounce((fn) => {
-  fn();
-}, 100);
 
 export type QueryParams = Partial<
   Pick<FetchFeaturesOptions, "ilike" | "like" | "intersects"> & {
@@ -227,6 +222,8 @@ export function useFeatureTable({
     abort,
   ]);
 
+  const debouncedQuery = useDebounce(queryFn, 100);
+
   const count = useMemo(
     () => (queryMode ? queryTotal : total),
     [queryMode, queryTotal, total]
@@ -272,8 +269,17 @@ export function useFeatureTable({
       }
     }
     prevVersion.current = version;
-    debouncedFn(queryFn);
-  }, [hasNextPage, pageSize, queryFn, version, total, pages, data]);
+    debouncedQuery();
+  }, [
+    debouncedQuery,
+    hasNextPage,
+    pageSize,
+    queryFn,
+    version,
+    total,
+    pages,
+    data,
+  ]);
 
   // Update prevTotal only after useEffect with queryFn call!
   useEffect(() => {

@@ -24,15 +24,14 @@ import { useRouteGet } from "@nextgisweb/pyramid/hook/useRouteGet";
 import { gettext } from "@nextgisweb/pyramid/i18n";
 import type Routes from "@nextgisweb/pyramid/type/route";
 import { useResource } from "@nextgisweb/resource/hook/useResource";
-import type { CompositeRead } from "@nextgisweb/resource/type/api";
 
+import { useFeatureLayer } from "../feature-changes";
 import type { FeatureEditorWidgetProps } from "../feature-editor/type";
 import type { FilterExpressionString } from "../feature-filter/type";
 import FilteredCount from "../filtered-count/FilteredCount";
 import { ResourceFeatureFilterModalLazy } from "../resource-feature-filter/ResourceFeatureFilterModalLazy";
 
 import type { FeatureGridStore } from "./FeatureGridStore";
-import { deleteFeatures } from "./api/deleteFeatures";
 import { ExportAction } from "./component/ExportAction";
 import type { ActionProps } from "./type";
 
@@ -78,10 +77,11 @@ export const FeatureGridActions = observer(
       beforeDelete,
       deleteError,
       onDelete,
-      onSave: onSaveProp,
+      onSave,
       onOpen,
     } = store;
 
+    const layer = useFeatureLayer(id);
     const { isExportAllowed } = useResource({ id });
     const { data: resourceData } = useRouteGet("resource.item", { id });
 
@@ -108,21 +108,14 @@ export const FeatureGridActions = observer(
         beforeDelete(featureIds);
       }
       try {
-        await deleteFeatures({
-          resourceId: id,
-          featureIds,
-        });
-        if (onDelete) {
-          onDelete(featureIds);
-        }
+        await layer.delete(featureIds);
       } catch {
-        if (deleteError) {
-          deleteError(featureIds);
-        }
+        deleteError?.(featureIds);
+        return;
       }
       store.setSelectedIds([]);
-      store.bumpVersion();
-    }, [selectedIds, beforeDelete, store, id, onDelete, deleteError]);
+      onDelete?.(featureIds);
+    }, [selectedIds, beforeDelete, store, layer, onDelete, deleteError]);
 
     const onOpenClick = useCallback(() => {
       if (selectedIds.length) {
@@ -137,16 +130,6 @@ export const FeatureGridActions = observer(
         }
       }
     }, [selectedIds, id, showModal, onOpen]);
-
-    const onSave = useCallback(
-      (item?: CompositeRead) => {
-        if (onSaveProp) {
-          onSaveProp(item);
-        }
-        store.bumpVersion();
-      },
-      [onSaveProp, store]
-    );
 
     const handleFilterApply = useCallback(
       (filter: FilterExpressionString | undefined) => {
@@ -221,7 +204,7 @@ export const FeatureGridActions = observer(
                     showModal(FeatureEditorModalLazy, {
                       editorOptions: {
                         resourceId: id,
-                        onSave,
+                        onSave: onSave ?? undefined,
                         ...(editorProps ?? {}),
                       },
                     });
@@ -242,12 +225,7 @@ export const FeatureGridActions = observer(
                       editorOptions: {
                         featureId,
                         resourceId: id,
-                        onSave: (e) => {
-                          if (onSave) {
-                            onSave(e);
-                          }
-                          store.bumpVersion();
-                        },
+                        onSave: onSave ?? undefined,
                         ...(editorProps ?? {}),
                       },
                     });
