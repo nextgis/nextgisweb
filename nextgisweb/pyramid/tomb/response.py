@@ -1,10 +1,15 @@
 import os.path
+from collections.abc import Iterable
 from mimetypes import guess_type
+from pathlib import Path
+from zipfile import ZIP_DEFLATED
 
 from pyramid.httpexceptions import HTTPNotFound
 from pyramid.response import FileIter as FileIter  # Reexport for future extension
 from pyramid.response import FileResponse
 from pyramid.response import Response as Response  # Reexport for future extension
+
+from nextgisweb.lib.ziphelper import zip_stream
 
 from .request import Request
 
@@ -46,3 +51,17 @@ class UnsafeFileResponse(FileResponse):
     def __init__(self, source, *, request=None, **kwargs):
         super().__init__(source, request=request, **kwargs)
         self.headers["Content-Security-Policy"] = "sandbox"
+
+
+class ArchiveStreamResponse(Response):
+    def __init__(self, data: Iterable[tuple[str | Path, str]], *, filename=None, request: Request):
+        zs = zip_stream(data, compression=ZIP_DEFLATED)
+        kw = {}
+        if filename is not None:
+            kw["content_disposition"] = f'attachment; filename="{filename}"'
+        super().__init__(
+            app_iter=zs,
+            content_type="application/zip",
+            request=request,
+            **kw,
+        )

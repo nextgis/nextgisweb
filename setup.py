@@ -52,7 +52,7 @@ requires = [
     "typing-extensions",
     "ua-parser[re2]==1.0.*",
     "waitress==3.0.2",
-    "zipstream-new==1.1.8",
+    "zipstream-ng==1.9.3",
     "zope.event==6.1",
     "zope.interface==8.3",
     "zope.sqlalchemy==4.1",

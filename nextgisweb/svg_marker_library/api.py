@@ -1,11 +1,17 @@
 from typing import Annotated
 
-import zipstream
 from msgspec import Meta
 
 from nextgisweb.lib.apitype import ContentType
 
-from nextgisweb.pyramid.tomb import Configurator, FileResponse, HTTPNotFound, Request, Response
+from nextgisweb.pyramid.tomb import (
+    ArchiveStreamResponse,
+    Configurator,
+    FileResponse,
+    HTTPNotFound,
+    Request,
+    Response,
+)
 from nextgisweb.resource import ResourceScope
 
 from .component import SVGMarkerLibraryComponent
@@ -33,14 +39,9 @@ def export(resource, request: Request) -> Annotated[Response, ContentType("appli
     :returns: ZIP archive containing SVG marker library files"""
     request.resource_permission(ResourceScope.read)
 
-    zip_stream = zipstream.ZipFile(mode="w", compression=zipstream.ZIP_DEFLATED, allowZip64=True)
-    for f in resource.files:
-        zip_stream.write(f.path, arcname="%s.svg" % f.name)
-
-    return Response(
-        app_iter=zip_stream,
-        content_type="application/zip",
-        content_disposition='attachment; filename="%d.zip"' % resource.id,
+    return ArchiveStreamResponse(
+        ((f.path, f"{f.name}.svg") for f in resource.files),
+        filename=f"{resource.id}.zip",
         request=request,
     )
 
