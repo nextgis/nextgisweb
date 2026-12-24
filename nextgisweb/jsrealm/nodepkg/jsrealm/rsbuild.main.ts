@@ -58,7 +58,10 @@ export default {
     },
   },
 
-  dev: commonDev("main"),
+  dev: {
+    ...commonDev("main"),
+    lazyCompilation: false,
+  },
 
   resolve: {
     dedupe: ["react", "react-dom"],

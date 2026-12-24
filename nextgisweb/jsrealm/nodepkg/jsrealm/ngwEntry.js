@@ -78,3 +78,14 @@ window.ngwExternal.define = (name, dependencies, factory) => {
     reject(err);
   }
 };
+
+// Workaround for hot-reloading stylesheets injected from Mako templates.
+if (import.meta.webpackHot) {
+  const layout = document.querySelector(
+    'link[rel="stylesheet"][href$="/stylesheet/layout.css"]'
+  );
+  if (layout) {
+    layout.dataset.href = "layout.css";
+    window.ngwExternal("stylesheet/layout");
+  }
+}

@@ -11,6 +11,7 @@ import {
   commonOutput,
   commonPerformance,
   createNgwLessPlugin,
+  isDevServer,
 } from "../jsrealm/rsbuild.common";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -42,7 +43,10 @@ export default {
     },
   },
 
-  dev: commonDev("stylesheet"),
+  dev: {
+    ...commonDev("stylesheet"),
+    liveReload: false,
+  },
 
   output: {
     ...commonOutput,
@@ -78,6 +82,12 @@ export default {
     htmlPlugin: false,
 
     rspack(rspackConfig, { appendRules }) {
+      if (isDevServer) {
+        rspackConfig.output.uniqueName = "ngwStylesheet";
+        rspackConfig.optimization ??= {};
+        rspackConfig.optimization.splitChunks = false;
+      }
+
       const include = config.jsrealm.stylesheets.map((fn) => {
         return `@import "${fn}";`;
       });

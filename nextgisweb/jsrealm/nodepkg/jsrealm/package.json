@@ -23,7 +23,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@eslint-react/eslint-plugin": "~5.9.2",
-    "@rsbuild/core": "2.3.3",
+    "@rsbuild/core": "2.3.10",
     "@rsbuild/plugin-eslint": "~2.0.2",
     "@rsbuild/plugin-less": "~2.0.1",
     "@rsbuild/plugin-react": "2.1.1",
