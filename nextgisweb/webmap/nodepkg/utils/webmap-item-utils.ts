@@ -183,6 +183,12 @@ export async function styleToWebmapItem({
         ["resource.has_permission", "data.write"],
       ],
     });
+    if (
+      vectorLayer &&
+      resourceItem.get("resource.has_permission", "data.read")
+    ) {
+      plugin["@nextgisweb/webmap/plugin/layer-photo"] = {};
+    }
     if (hasExportPermission(resourceItem)) {
       plugin["@nextgisweb/webmap/plugin/layer-export"] = {};
     }

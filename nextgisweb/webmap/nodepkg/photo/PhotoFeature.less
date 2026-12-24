@@ -1,0 +1,28 @@
+.ngw-webmap-photo-feature {
+  display: flex;
+  position: absolute;
+  flex-direction: column;
+  transition: box-shadow 100ms;
+  box-sizing: border-box;
+  inset-block-start: 0;
+  box-shadow: inset 0 0 0 1px var(--divider-color);
+  border-radius: 12px;
+  padding: var(--feature-padding);
+  overflow: hidden;
+
+  > .photos {
+    display: flex;
+    gap: var(--feature-padding);
+  }
+
+  &:not(.single):hover {
+    box-shadow: inset 0 0 0 2px var(--primary);
+  }
+
+  &.single {
+    --photo-size: var(--feature-height);
+    box-shadow: none;
+    border-radius: 0;
+    padding: 0;
+  }
+}

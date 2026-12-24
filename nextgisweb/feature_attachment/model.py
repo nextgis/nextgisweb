@@ -15,7 +15,7 @@ from PIL.Image import DecompressionBombError
 from sqlalchemy.dialects import postgresql as pg
 from sqlalchemy.orm import Mapped, mapped_column
 
-from nextgisweb.env import Base, gettext
+from nextgisweb.env import Base, DBSession, gettext
 from nextgisweb.lib.logging import logger
 
 from nextgisweb.core import KindOfData, maintenance_hook
@@ -36,6 +36,7 @@ from .util import change_suffix
 Base.depends_on("resource", "feature_layer")
 
 
+IMAGE_MIME_TYPES = ("image/jpeg", "image/png")
 KEYNAME_RE = re.compile(r"[a-z_][a-z0-9_]*", re.IGNORECASE)
 
 
@@ -167,7 +168,20 @@ class FeatureAttachment(FVersioningExtensionMixin, Base):
 
     @property
     def is_image(self):
-        return self.mime_type in ("image/jpeg", "image/png")
+        return self.mime_type in IMAGE_MIME_TYPES
+
+    @classmethod
+    def has_images(cls, resource_id: int) -> bool:
+        return bool(
+            DBSession.scalar(
+                sa.select(
+                    sa.exists().where(
+                        cls.resource_id == resource_id,
+                        cls.mime_type.in_(IMAGE_MIME_TYPES),
+                    )
+                )
+            )
+        )
 
     def serialize(self):
         return {

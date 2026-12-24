@@ -218,12 +218,12 @@ msgid "Group"
 msgstr "Группа"
 
 #: nodepkg/items-widget/ItemsWidget.tsx:60
-#: nodepkg/panel/layers/LayersDropdown.tsx:105
+#: nodepkg/panel/layers/LayersDropdown.tsx:107
 msgid "Collapse all"
 msgstr "Свернуть всё"
 
 #: nodepkg/items-widget/ItemsWidget.tsx:61
-#: nodepkg/panel/layers/LayersDropdown.tsx:111
+#: nodepkg/panel/layers/LayersDropdown.tsx:113
 msgid "Expand all"
 msgstr "Развернуть всё"
 
@@ -544,7 +544,7 @@ msgstr "Увеличить до точки идентификации"
 msgid "Copy identification point coordinates"
 msgstr "Скопировать координаты точки идентификации"
 
-#: nodepkg/panel/identify/FeatureEditButton.tsx:82
+#: nodepkg/panel/identify/FeatureEditButton.tsx:75
 msgid "Edit feature"
 msgstr "Редактировать объект"
 
@@ -604,15 +604,15 @@ msgstr "Увеличить до всех слоев"
 msgid "Hide all layers"
 msgstr "Скрыть все слои"
 
-#: nodepkg/panel/layers/LayersDropdown.tsx:117
+#: nodepkg/panel/layers/LayersDropdown.tsx:122
 msgid "Reset layers"
 msgstr "Восстановить исходное состояние"
 
-#: nodepkg/panel/layers/LayersDropdown.tsx:128
+#: nodepkg/panel/layers/LayersDropdown.tsx:133
 msgid "Add layers"
 msgstr "Добавить слои"
 
-#: nodepkg/panel/layers/LayersDropdown.tsx:134
+#: nodepkg/panel/layers/LayersDropdown.tsx:139
 #: nodepkg/panel/layers/useAddItem.tsx:114
 msgid "Add group"
 msgstr "Добавить группу"
@@ -923,6 +923,18 @@ msgstr "Google Street View"
 msgid "Yandex Panorama"
 msgstr "Яндекс Панорама"
 
+#: nodepkg/photo/PhotoItem.tsx:17
+msgid "Open"
+msgstr "Открыть"
+
+#: nodepkg/photo/PhotoPanel.tsx:35
+msgid "No photos to display"
+msgstr "Нет фотографий для отображения"
+
+#: nodepkg/photo/PhotoPanel.tsx:39
+msgid "Failed to load photos"
+msgstr "Не удалось загрузить фотографии"
+
 #: nodepkg/plugin/feature-layer/FeatureLayerPlugin.tsx:19
 msgid "Feature table"
 msgstr "Таблица объектов"
@@ -966,7 +978,7 @@ msgstr "К ребрам"
 msgid "To intersections"
 msgstr "К пересечениям"
 
-#: nodepkg/plugin/layer-editor/ToolEditor.tsx:210
+#: nodepkg/plugin/layer-editor/ToolEditor.tsx:194
 msgid "Stop editing layer: {layer}"
 msgstr "Завершить редактирование слоя: {layer}"
 
@@ -1030,6 +1042,10 @@ msgstr "Введите координаты"
 #: nodepkg/plugin/layer-export/LayerExportPlugin.tsx:45
 msgid "Export"
 msgstr "Экспорт"
+
+#: nodepkg/plugin/layer-photo/LayerPhotoPlugin.tsx:51
+msgid "Watch photos"
+msgstr "Смотреть фотографии"
 
 #: nodepkg/plugin/layer-properties/LayerPropertiesModal.tsx:18
 msgid "Layer properties"
@@ -1359,17 +1375,29 @@ msgstr "га"
 msgid "ac"
 msgstr "акр"
 
-#: nodepkg/webmap-feature-grid-tab/WebMapFeatureGridTab.tsx:31
+#: nodepkg/webmap-feature-grid-tab/WebMapFeatureGridTab.tsx:28
 msgid "Go to"
 msgstr "Перейти"
 
-#: nodepkg/webmap-feature-grid-tab/WebMapFeatureGridTab.tsx:172
+#: nodepkg/webmap-feature-grid-tab/WebMapFeatureGridTab.tsx:161
 msgid "Selected feature has no geometry"
 msgstr "Выбранный объект не имеет геометрии"
 
 #: nodepkg/webmap-panorama-tab/WebMapPanorama.tsx:28 view.py:148
 msgid "Panorama"
 msgstr "Панорама"
+
+#: nodepkg/webmap-photo-tab/extent-filter/ExtentFilterTool.tsx:18
+msgid "Filter by map extent"
+msgstr "Фильтровать по охвату карты"
+
+#: nodepkg/webmap-photo-tab/extent-filter/ExtentFilterTool.tsx:19
+msgid "Failed to filter photos by map extent"
+msgstr "Не удалось отфильтровать фотографии по охвату карты"
+
+#: nodepkg/webmap-photo-tab/tracking/TrackingTool.tsx:10
+msgid "Track on map"
+msgstr "Отслеживать на карте"
 
 #: nodepkg/webmap-tabs/WebMapTabs.tsx:16
 msgid "Loading"

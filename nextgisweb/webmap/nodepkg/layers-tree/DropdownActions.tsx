@@ -114,6 +114,27 @@ export function DropdownActions(props: DropdownActionsProps) {
       if (canceledRef.current) return;
       const plugins = display.availablePlugins;
 
+      const failedPlugins = new Set<string>();
+      await Promise.all(
+        Object.keys(nodeData.plugin).map(async (keyPlugin) => {
+          const plugin = plugins[keyPlugin];
+          if (
+            !plugin?.prepareMenu ||
+            plugin.type !== nodeData.type ||
+            !nodeData.plugin[keyPlugin]
+          ) {
+            return;
+          }
+
+          try {
+            await plugin.prepareMenu(nodeData);
+          } catch {
+            failedPlugins.add(keyPlugin);
+          }
+        })
+      );
+      if (canceledRef.current) return;
+
       const newMenuItems: (NonNullable<MenuProps["items"]>[number] & {
         order?: number;
       })[] = [];
@@ -123,6 +144,7 @@ export function DropdownActions(props: DropdownActionsProps) {
         const plugin = plugins[keyPlugin];
         if (
           !plugin ||
+          failedPlugins.has(keyPlugin) ||
           plugin.type !== nodeData.type ||
           !plugin.getPluginState
         ) {

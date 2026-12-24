@@ -5,12 +5,14 @@ import type { Display } from "../../Display";
 
 export const PluginMapComponents = observer(
   ({ display }: { display: Display }) => {
+    const plugins = display.availablePlugins;
+    const pluginKeys = Object.keys(plugins).sort();
+
     return (
       <>
-        {display.config.pluginKeys.map((key) => {
-          const plugin = display.availablePlugins[key];
-
-          const RenderMap = plugin?.renderMap;
+        {pluginKeys.map((key) => {
+          const plugin = plugins[key];
+          const RenderMap = plugin.renderMap;
           if (!RenderMap) {
             return null;
           }
