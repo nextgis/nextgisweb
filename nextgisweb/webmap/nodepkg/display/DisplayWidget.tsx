@@ -3,6 +3,7 @@ import { observer } from "mobx-react-lite";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 
+import { onFeatureChange } from "@nextgisweb/feature-layer/feature-changes";
 import { Splitter } from "@nextgisweb/gui/antd";
 import { useLayout } from "@nextgisweb/pyramid/layout/useLayout";
 import type { DisplayConfig } from "@nextgisweb/webmap/type/api";
@@ -69,6 +70,7 @@ export const DisplayWidget = observer(
 
     useEffect(() => {
       display.startup();
+      return onFeatureChange((id) => display.reloadResourceLayers(id));
     }, [display]);
 
     useEffect(() => {

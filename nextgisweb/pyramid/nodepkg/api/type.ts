@@ -99,7 +99,7 @@ export interface RouteRequestOptions<
   get: GetRequestOptions<Q, RT, ReturnUrl>;
   post: PostRequestOptions<Q, B, RT>;
   put: PutRequestOptions<Q, B, RT>;
-  patch: PatchRequestOptions<Q, RT>;
+  patch: PatchRequestOptions<Q, B, RT>;
   delete: DeleteRequestOptions<Q, RT>;
 }
 
