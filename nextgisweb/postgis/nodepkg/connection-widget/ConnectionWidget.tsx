@@ -8,12 +8,19 @@ import {
   Select,
 } from "@nextgisweb/gui/antd";
 import { LotMV } from "@nextgisweb/gui/arm";
-import { Area } from "@nextgisweb/gui/mayout";
+import { Area, Lot } from "@nextgisweb/gui/mayout";
 import type { PostgisConnectionRead } from "@nextgisweb/postgis/type/api";
 import { gettext } from "@nextgisweb/pyramid/i18n";
 import type { EditorWidget } from "@nextgisweb/resource/type";
 
 import type { ConnectionStore } from "./ConnectionStore";
+
+/* prettier-ignore */ const
+msgWhereFnLabel = gettext("WHERE functions"),
+msgWhereFnPlaceholder = gettext("Add function"),
+msgWhereOpLabel = gettext("WHERE operators"),
+msgWhereOpPlaceholder = gettext("Add operator"),
+msgWhereFnOpHelp = gettext("For security reasons, only a limited set of safe functions and operators is allowed in layer WHERE clauses by default. You can specify additional functions here. Only include those you trust.");
 
 const sslmodes: { value: PostgisConnectionRead["sslmode"] }[] = [
   { value: "disable" },
@@ -81,6 +88,36 @@ export const ConnectionWidget: EditorWidget<ConnectionStore> = observer(
           value={store.database}
           component={InputValue}
         />
+        <Lot row label={msgWhereFnLabel} help={msgWhereFnOpHelp}>
+          <Select
+            style={{ width: "100%" }}
+            mode="tags"
+            tokenSeparators={[",", " "]}
+            placeholder={msgWhereFnPlaceholder}
+            value={store.whereAllowlist.value?.functions ?? []}
+            onChange={(value) => {
+              store.whereAllowlist.setter({
+                operators: store.whereAllowlist.value?.operators ?? [],
+                functions: value,
+              });
+            }}
+          />
+        </Lot>
+        <Lot row label={msgWhereOpLabel} help={msgWhereFnOpHelp}>
+          <Select
+            style={{ width: "100%" }}
+            mode="tags"
+            tokenSeparators={[",", " "]}
+            placeholder={msgWhereOpPlaceholder}
+            value={store.whereAllowlist.value?.operators ?? []}
+            onChange={(value) => {
+              store.whereAllowlist.setter({
+                operators: value,
+                functions: store.whereAllowlist.value?.functions ?? [],
+              });
+            }}
+          />
+        </Lot>
         <LotMV
           row
           label={false}

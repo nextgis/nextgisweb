@@ -63,6 +63,7 @@ export class CompositeStore {
   @observableRef accessor loading = true;
   @observableRef accessor saving = false;
   @observableShallow accessor error: ErrorInfo | null = null;
+  @observableShallow accessor submitError: ErrorInfo | null = null;
 
   constructor({ setup: request }: CompositeStoreOptions) {
     this.setup = request;
@@ -135,6 +136,11 @@ export class CompositeStore {
       return firstMemberWithSdn.store.suggestedDisplayName;
     }
     return undefined;
+  }
+
+  @action
+  setSubmitError(value: ErrorInfo | null) {
+    this.submitError = value;
   }
 
   @action
@@ -251,14 +257,17 @@ export class CompositeStore {
 
   async submit(): Promise<ResourceRef> {
     this.setValidate(true);
+    this.setSubmitError(null);
     if (!this.isValid) {
       // TODO: Refactor user errors
-      throw new BaseAPIError(
+      const error = new BaseAPIError(
         gettext(
           "Errors found during data validation. Tabs with errors marked in red."
         ),
         { title: gettext("Validation error") }
       );
+      this.setSubmitError(extractError(error));
+      throw error;
     }
 
     this.setSaving(true);
@@ -277,6 +286,9 @@ export class CompositeStore {
         });
         return { id: this.resourceId! };
       } else assert(false);
+    } catch (er) {
+      this.setSubmitError(extractError(er));
+      throw er;
     } finally {
       this.setSaving(false);
     }

@@ -26,9 +26,11 @@ from nextgisweb.lib.logging import logger
 from nextgisweb.lib.saext import postgres_url
 from nextgisweb.lib.saext.geometry import register_geometry_reflection
 
+from nextgisweb.core.exception import ValidationError
 from nextgisweb.feature_layer import FIELD_TYPE
 
 from .util import coltype_as_str
+from .where_sql import WhereAllowlist, validate_where_cached
 
 # Field type - generic DB type
 _FIELD_TYPE_2_DB = {
@@ -143,6 +145,8 @@ class LayerCheck(Check):
         geometry_type: str | None = None,
         geometry_srid: int | None = None,
         fields: Sequence | None = None,
+        where_expression: str | None = None,
+        where_allowlist: WhereAllowlist | None = None,
     ):
         super().__init__()
         self.schema = schema
@@ -152,6 +156,8 @@ class LayerCheck(Check):
         self.geometry_type = geometry_type
         self.geometry_srid = geometry_srid
         self.fields = fields
+        self.where_expression = where_expression
+        self.where_allowlist = where_allowlist
 
     @property
     def sa_table(self):
@@ -497,6 +503,37 @@ class ColumnsCheck(LayerCheck):
                 )
 
 
+class WhereExpressionCheck(LayerCheck):
+    title = gettext("WHERE expression")
+
+    def handler(self, *, conn: Connection = DEP, tins: TableInspector = DEP, **kwargs):
+        assert conn is not None and tins is not None and self.where_expression is not None
+        allowlist = self.where_allowlist or WhereAllowlist()
+        try:
+            validated = validate_where_cached(
+                self.where_expression,
+                extra_functions=allowlist.functions,
+                extra_operators=allowlist.operators,
+            )
+            query = (
+                select(sql.literal(1))
+                .select_from(self.sa_table)
+                .where(sql.literal_column(f"({validated.expression})", type_=Boolean))
+                .limit(1)
+            )
+            with conn.begin_nested():
+                conn.execute(query).first()
+        except ValidationError as exc:
+            self.error(exc.message)
+        except SQLAlchemyError as exc:
+            orig = getattr(exc, "orig", None)
+            diag = getattr(orig, "diag", None)
+            reason = getattr(diag, "message_primary", None) or str(orig or exc)
+            self.error(gettextf("WHERE expression can't be evaluated: {}.")(reason))
+        else:
+            self.success(gettext("WHERE expression executed successfully."))
+
+
 class Checker:
     def __init__(self, *, connection, layer=None) -> None:
         self.status = None
@@ -511,6 +548,8 @@ class Checker:
                 if layer is None:
                     continue
                 if issubclass(cls, ColumnsCheck) and "fields" not in layer:
+                    continue
+                if issubclass(cls, WhereExpressionCheck) and not layer.get("where_expression"):
                     continue
                 ck = cls(**layer)
             else:

@@ -122,6 +122,7 @@ class LayerObject(Struct):
     geometry_type: str | UnsetType = UNSET
     geometry_srid: int | UnsetType = UNSET
     fields: list[FieldObject] | UnsetType = UNSET
+    where_expression: str | UnsetType = UNSET
 
 
 class CheckBody(Struct, kw_only=True):
@@ -154,7 +155,11 @@ def diagnostics(request: Request, *, body: CheckBody) -> CheckResponse:
     request.require_authenticated()
 
     connection = None if body.connection is None else asdict(body.connection)
-    layer = None if body.layer is None else asdict(body.layer)
+    layer = (
+        None
+        if body.layer is None
+        else {k: v for k, v in asdict(body.layer).items() if v is not UNSET}
+    )
 
     if layer is not None:
         if lid := layer.get("id"):
@@ -175,6 +180,7 @@ def diagnostics(request: Request, *, body: CheckBody) -> CheckResponse:
                     "geometry_type",
                     "geometry_srid",
                     "fields",
+                    "where_expression",
                 )
             }
 
@@ -183,6 +189,7 @@ def diagnostics(request: Request, *, body: CheckBody) -> CheckResponse:
 
     assert connection is not None
 
+    where_allowlist = None
     if cid := connection.get("id"):
         try:
             res = PostgisConnection.filter_by(id=cid).one()
@@ -190,10 +197,14 @@ def diagnostics(request: Request, *, body: CheckBody) -> CheckResponse:
             raise ValidationError(message=gettextf("PostGIS connection {} not found!")(cid))
 
         request.resource_permission(ConnectionScope.connect, res)
+        where_allowlist = res.where_allowlist
         connection = {
             k: getattr(res, k)
             for k in ("hostname", "port", "database", "username", "password", "sslmode")
         }
+
+    if layer is not None:
+        layer["where_allowlist"] = where_allowlist
 
     checker = Checker(connection=connection, layer=layer)
 

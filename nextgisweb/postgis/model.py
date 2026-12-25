@@ -8,8 +8,8 @@ import sqlalchemy.event as sa_event
 import sqlalchemy.orm as orm
 from msgspec import UNSET
 from shapely.geometry import box
-from sqlalchemy import alias, bindparam, func, select, sql, text
 from sqlalchemy import and_ as sql_and
+from sqlalchemy import bindparam, func, select, sql, text
 from sqlalchemy import or_ as sql_or
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.exc import NoSuchTableError, OperationalError, SQLAlchemyError
@@ -60,6 +60,11 @@ from nextgisweb.spatial_ref_sys import SRS
 
 from . import aggregation as postgis_aggregation
 from .exception import ExternalDatabaseError
+from .where_sql import (
+    ValidatedWhere,
+    WhereAllowlist,
+    validate_where_cached,
+)
 
 Base.depends_on("resource", "feature_layer")
 
@@ -108,23 +113,34 @@ class DBConnection:
         return self._conn.commit(*args, **kwargs)
 
 
-def calculate_extent(layer, where=None, geomcol=None):
-    tab = layer._sa_table(True)
+def _where_clause(layer) -> sa.ColumnElement[bool] | None:
+    validated = layer.validate_where_expression()
+    if validated is None:
+        return None
 
-    # ty: ignore[invalid-argument-type]
-    where_geom_exist = not (where is None and geomcol is None) and len(where) > 0
-    geomcol = geomcol if where_geom_exist else tab.columns[layer.column_geom]
+    return sa.literal_column(f"({validated.expression})", type_=sa.Boolean)
+
+
+def calculate_extent(layer, where=None, geomcol=None):
+    if where is None:
+        where = []
+        if (clause := _where_clause(layer)) is not None:
+            where.append(clause)
+
+    tab = layer._sa_table()
+    if geomcol is None:
+        geomcol = sa.column(layer.column_geom)
+
+    has_where = len(where) > 0
 
     # TODO: Why do we use ST_SetSRID(ST_Force2D(...), ...) here?
     extent_fn = st_extent(st_transform(st_setsrid(st_force2d(geomcol), layer.geometry_srid), 4326))
 
-    if where_geom_exist:
-        # ty: ignore[not-iterable]
-        bbox = sql.select(extent_fn).where(sql_and(True, *where)).label("bbox")
+    if has_where:
+        bbox = sql.select(extent_fn).select_from(tab).where(sql_and(True, *where)).label("bbox")
+        sq = select(bbox).subquery()
     else:
-        bbox = extent_fn.label("bbox")
-
-    sq = select(bbox).subquery()
+        sq = select(extent_fn.label("bbox")).select_from(tab).subquery()
 
     fields = (
         st_xmax(sq.c.bbox),
@@ -183,6 +199,7 @@ class PostgisConnection(Resource):
     port: Mapped[int | None] = mapped_column(sa.Integer)
     sslmode: Mapped[SSLMode | None] = mapped_column(saext.Enum(SSLMode))
     user_context: Mapped[bool] = mapped_column(sa.Boolean, default=False)
+    where_allowlist: Mapped[WhereAllowlist | None] = mapped_column(saext.Msgspec(WhereAllowlist))
 
     @classmethod
     def check_parent(cls, parent):
@@ -276,6 +293,18 @@ class SSLModeAttr(SColumn):
     ctypes = CRUTypes(SSLMode | None, SSLMode | None, SSLMode | None)
 
 
+class WhereAllowlistAttr(SAttribute):
+    def get(self, srlzr: Serializer) -> WhereAllowlist | None:
+        return srlzr.obj.where_allowlist
+
+    def set(self, srlzr: Serializer, value: WhereAllowlist | None, *, create: bool) -> None:
+        if value is not None and value.is_empty():
+            value = None
+        elif value is not None:
+            value.validate_and_normalize()
+        super().set(srlzr, value, create=create)
+
+
 class PostgisConnectionSerializer(Serializer, resource=PostgisConnection):
     hostname = SColumn(read=ConnectionScope.read, write=ConnectionScope.write)
     port = SColumn(read=ConnectionScope.read, write=ConnectionScope.write)
@@ -284,6 +313,7 @@ class PostgisConnectionSerializer(Serializer, resource=PostgisConnection):
     password = SColumn(read=ConnectionScope.read, write=ConnectionScope.write)
     database = SColumn(read=ConnectionScope.read, write=ConnectionScope.write)
     user_context = SColumn(read=ConnectionScope.read, write=ConnectionScope.write)
+    where_allowlist = WhereAllowlistAttr(read=ConnectionScope.read, write=ConnectionScope.write)
 
 
 class PostgisLayerField(LayerField):
@@ -309,6 +339,7 @@ class PostgisLayer(FeatureLayerWritableMixin, Resource):
     column_id: Mapped[str] = mapped_column(sa.Unicode)
     column_geom: Mapped[str] = mapped_column(sa.Unicode)
     geometry_srid: Mapped[int] = mapped_column(sa.Integer)
+    where_expression: Mapped[str | None] = mapped_column(sa.Text)
 
     __field_class__ = PostgisLayerField
 
@@ -473,6 +504,21 @@ class PostgisLayer(FeatureLayerWritableMixin, Resource):
             ),
         )
 
+    # WHERE expression handling
+
+    def validate_where_expression(self) -> ValidatedWhere | None:
+        """Validate the stored WHERE against the connection's current allowlist."""
+        expression = self.where_expression
+        if expression is None:
+            return None
+
+        allowlist = self.connection.where_allowlist if self.connection is not None else None
+        return validate_where_cached(
+            expression,
+            extra_functions=allowlist.functions if allowlist is not None else (),
+            extra_operators=allowlist.operators if allowlist is not None else (),
+        )
+
     # IFeatureLayer
 
     @property
@@ -500,6 +546,12 @@ class PostgisLayer(FeatureLayerWritableMixin, Resource):
         qname = sa.sql.quoted_name(self.table, quote=True)
         qschema = sa.sql.quoted_name(self.schema, quote=True)
         return sa.sql.table(qname, *cols, schema=qschema)
+
+    def _where_restrict(self, stmt):
+        """Restrict UPDATE or DELETE to rows matching the WHERE filter"""
+        if (clause := _where_clause(self)) is not None:
+            stmt = stmt.where(clause)
+        return stmt
 
     def _makevals(self, feature):
         values = dict()
@@ -542,9 +594,9 @@ class PostgisLayer(FeatureLayerWritableMixin, Resource):
         values = self._makevals(feature)
         if len(values) == 0:
             return  # Nothing to update
-        idcol = sa.sql.column(self.column_id)
         tab = self._sa_table(True)
-        stmt = sa.update(tab).values(values).where(idcol == feature.id)
+        idcol = sa.column(self.column_id)
+        stmt = self._where_restrict(sa.update(tab).values(values).where(idcol == feature.id))
 
         with self.connect() as conn:
             conn.execute(stmt, update=True)
@@ -571,17 +623,17 @@ class PostgisLayer(FeatureLayerWritableMixin, Resource):
         :param feature_id: record id
         :type feature_id:  int or bigint
         """
-        idcol = sa.sql.column(self.column_id)
-        tab = self._sa_table()
-        stmt = sa.delete(tab).where(idcol == feature_id)
+        tab = self._sa_table(True)
+        idcol = sa.column(self.column_id)
+        stmt = self._where_restrict(sa.delete(tab).where(idcol == feature_id))
 
         with self.connect() as conn:
             conn.execute(stmt, update=True)
 
     def feature_delete_all(self):
         """Remove all records from a layer"""
-        tab = self._sa_table()
-        stmt = sa.delete(tab)
+        tab = self._sa_table(True)
+        stmt = self._where_restrict(sa.delete(tab))
 
         with self.connect() as conn:
             conn.execute(stmt, update=True)
@@ -622,6 +674,19 @@ class FieldsAttr(SAttribute):
                 raise ForbiddenError()
 
 
+class WhereExpressionAttr(SAttribute):
+    ctypes = CRUTypes(str | None, str | None, str | None)
+
+    def set(self, srlzr: Serializer, value: str | None, *, create: bool):
+        value = value.strip() if value is not None else None
+        if not value:
+            srlzr.obj.where_expression = None
+            return
+
+        srlzr.obj.where_expression = value
+        srlzr.obj.validate_where_expression()
+
+
 class PostgisLayerSerializer(Serializer, resource=PostgisLayer):
     connection = SResource(read=ResourceScope.read, write=ResourceScope.update)
     schema = SColumn(read=ResourceScope.read, write=ResourceScope.update)
@@ -631,6 +696,7 @@ class PostgisLayerSerializer(Serializer, resource=PostgisLayer):
     geometry_type = GeometryTypeAttr(read=ResourceScope.read, write=ResourceScope.update)
     geometry_srid = GeometrySridAttr(read=ResourceScope.read, write=ResourceScope.update)
     srs = SRelationship(read=ResourceScope.read, write=ResourceScope.update)
+    where_expression = WhereExpressionAttr(read=ResourceScope.read, write=ResourceScope.update)
 
     fields = FieldsAttr(read=None, write=ResourceScope.update)
 
@@ -696,16 +762,19 @@ class FeatureQueryBase(FeatureQueryIntersectsMixin):
 
     def build_query_context(self):
         """Return (tab, col_map, where) for use in feature query and aggregation."""
-        tab = alias(self.layer._sa_table(True), name="tab")
+        tab = self.layer._sa_table(True)
 
-        idcol = tab.columns[self.layer.column_id]
-        geomcol = tab.columns[self.layer.column_geom]
+        idcol = sa.column(self.layer.column_id)
+        geomcol = sa.column(self.layer.column_geom)
 
         col_map = {"id": idcol}
         for field in self.layer.fields:
-            col_map[field.keyname] = tab.columns[field.column_name]
+            col_map[field.keyname] = sa.column(field.column_name)
 
         where: list[sa.ColumnElement[bool]] = [idcol.isnot(None)]
+
+        if (clause := _where_clause(self.layer)) is not None:
+            where.append(clause)
 
         if self._filter_program is not None:
             virtual_operands_mapping = {"fid": idcol}
@@ -756,7 +825,7 @@ class FeatureQueryBase(FeatureQueryIntersectsMixin):
                 (
                     fld.id,
                     text_search_match_clause(
-                        tab.columns[fld.column_name],
+                        sa.column(fld.column_name),
                         spec.value,
                         case_sensitive=spec.case_sensitive,
                         keys_by_field=spec.keys_by_field.get(fld.keyname),
@@ -772,8 +841,8 @@ class FeatureQueryBase(FeatureQueryIntersectsMixin):
     def __call__(self):
         tab, col_map, where = self.build_query_context()
 
-        idcol = tab.columns[self.layer.column_id]
-        geomcol = tab.columns[self.layer.column_geom]
+        idcol = sa.column(self.layer.column_id)
+        geomcol = sa.column(self.layer.column_geom)
 
         columns = [idcol.label("id")]
 
@@ -796,7 +865,7 @@ class FeatureQueryBase(FeatureQueryIntersectsMixin):
         for idx, fld in enumerate(self.layer.fields):
             if self._fields is None or fld.keyname in self._fields:
                 label = f"fld_{idx}"
-                columns.append(tab.columns[fld.column_name].label(label))
+                columns.append(sa.column(fld.column_name).label(label))
                 selected_fields.append((fld.keyname, label))
 
         search_flags: list[tuple[str, int]] = []
@@ -816,6 +885,12 @@ class FeatureQueryBase(FeatureQueryIntersectsMixin):
                 )
             )
 
+        def order_column(col):
+            # ORDER BY resolves output aliases before input columns.
+            if any(item.name == col.name and not item.element.compare(col) for item in columns):
+                return sa.case((sa.true(), col))
+            return col
+
         order_criterion = []
         if self._order_by:
             for order, k in self._order_by:
@@ -824,9 +899,9 @@ class FeatureQueryBase(FeatureQueryIntersectsMixin):
                 else:
                     field = self.layer.field_by_keyname(k)
                     assert isinstance(field, PostgisLayerField)
-                    col = tab.columns[field.column_name]
-                order_criterion.append(dict(asc=sa.asc, desc=sa.desc)[order](col))
-        order_criterion.append(idcol)
+                    col = sa.column(field.column_name)
+                order_criterion.append(dict(asc=sa.asc, desc=sa.desc)[order](order_column(col)))
+        order_criterion.append(order_column(idcol))
         search_flags_ref = search_flags
 
         class QueryFeatureSet(FeatureSet):
@@ -843,6 +918,7 @@ class FeatureQueryBase(FeatureQueryIntersectsMixin):
             def __iter__(self):
                 query = (
                     sql.select(*columns)
+                    .select_from(tab)
                     .limit(self._limit)
                     .offset(self._offset)
                     .order_by(*order_criterion)
@@ -892,7 +968,7 @@ class FeatureQueryBase(FeatureQueryIntersectsMixin):
             @property
             def total_count(self):
                 with self.layer.connect() as conn:
-                    query = sql.select(func.count(idcol))
+                    query = sql.select(func.count(idcol)).select_from(tab)
                     if len(where) > 0:
                         query = query.where(sql_and(*where))
                     result = conn.execute(query, update=False)

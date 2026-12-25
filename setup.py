@@ -35,6 +35,7 @@ requires = [
     "numpy>=2.3.0,<3",
     "openai==2.45.0",
     "passlib==1.7.4",
+    "pglast==8.9",
     "pillow-heif==1.3.0",
     "pillow==12.2.0",
     "poeditor",

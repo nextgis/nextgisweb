@@ -12,10 +12,11 @@ const {
   password,
   database,
   user_context,
-  $load: load,
-  $error: error,
-  $dirty: dirty,
-} = mapper<ConnectionStore, Required<PostgisConnectionRead>>({
+  where_allowlist: whereAllowlist,
+  $load: mapperLoad,
+  $error: mapperError,
+  $dirty: mapperDirty,
+} = mapper<ConnectionStore, PostgisConnectionRead>({
   validateIf: (o) => o.validate,
 });
 
@@ -34,12 +35,16 @@ export class ConnectionStore implements EditorStore<PostgisConnectionRead> {
   readonly password = password.init("", this);
   readonly database = database.init("", this);
   readonly user_context = user_context.init(false, this);
+  readonly whereAllowlist = whereAllowlist.init(
+    { functions: [], operators: [] },
+    this
+  );
 
   @observableRef accessor validate = false;
 
   @action
   load(value: PostgisConnectionRead) {
-    load(this, value);
+    mapperLoad(this, value);
   }
 
   dump(): PostgisConnectionRead | undefined {
@@ -51,17 +56,18 @@ export class ConnectionStore implements EditorStore<PostgisConnectionRead> {
       ...this.username.jsonPart(),
       ...this.password.jsonPart(),
       ...this.database.jsonPart(),
+      ...this.whereAllowlist.jsonPart(),
       ...this.user_context.jsonPart(),
     };
   }
 
   @computed
   get dirty(): boolean {
-    return dirty(this);
+    return mapperDirty(this);
   }
 
   @computed
   get isValid(): boolean {
-    return error(this) === false;
+    return mapperError(this) === false;
   }
 }

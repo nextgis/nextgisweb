@@ -142,21 +142,22 @@ class PgUniqueValuesAggregation(UniqueValuesAggregation):
         self, col_map, where, spec: UniqueValuesSpec, execute
     ) -> UniqueValuesResult:
         field_col = col_map[spec.field]
+        value_col = field_col.label("val")
         count_col = func.count().label("count")
-        query = select(field_col.label("val"), count_col).group_by(field_col)
+        query = select(value_col, count_col).group_by(field_col)
 
         if where:
             query = query.where(sa.and_(*where))
 
         match spec.order:
             case "value_asc":
-                query = query.order_by(sa.nullsfirst(field_col.asc()))
+                query = query.order_by(sa.nullsfirst(value_col.asc()))
             case "value_desc":
-                query = query.order_by(sa.nullslast(field_col.desc()))
+                query = query.order_by(sa.nullslast(value_col.desc()))
             case "count_desc":
-                query = query.order_by(count_col.desc(), sa.nullsfirst(field_col.asc()))
+                query = query.order_by(count_col.desc(), sa.nullsfirst(value_col.asc()))
             case "count_asc":
-                query = query.order_by(count_col.asc(), sa.nullsfirst(field_col.asc()))
+                query = query.order_by(count_col.asc(), sa.nullsfirst(value_col.asc()))
 
         query = query.limit(spec.limit + 1)
         rows = execute(query).all()

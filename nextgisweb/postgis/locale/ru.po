@@ -2,205 +2,217 @@
 msgid "Table (%s) not found in schema (%s)."
 msgstr "Таблица (%s) не найдена в схеме (%s)."
 
-#: api.py:164
+#: api.py:169
 msgid "PostGIS layer {} not found!"
 msgstr "Слой PostGIS {} не найден!"
 
-#: api.py:190
+#: api.py:197
 msgid "PostGIS connection {} not found!"
 msgstr "Соединение PostGIS {} не найдено!"
 
-#: diagnostics.py:106
+#: diagnostics.py:108
 msgid "Got an unexpected error."
 msgstr "Возникла неожиданная ошибка."
 
-#: diagnostics.py:165
+#: diagnostics.py:171
 msgid "PostgreSQL connection"
 msgstr "Подключение к PostgreSQL"
 
-#: diagnostics.py:172
+#: diagnostics.py:178
 msgid "Host name resolution failed: {}."
 msgstr "Не удалось выполнить разрешение имени: {}."
 
-#: diagnostics.py:193
+#: diagnostics.py:199
 msgid "Failed to connect to the database."
 msgstr "Не удалось подключиться к базе данных."
 
-#: diagnostics.py:197
+#: diagnostics.py:203
 msgid "Connected to the database."
 msgstr "Подключение к базе данных выполнено."
 
-#: diagnostics.py:200
+#: diagnostics.py:206
 msgid "Executed {} query."
 msgstr "Выполнен запрос {}."
 
-#: diagnostics.py:203
+#: diagnostics.py:209
 msgid "PostgreSQL version {}."
 msgstr "Версия PostgreSQL {}."
 
-#: diagnostics.py:208
+#: diagnostics.py:214
 msgid "SSL is used."
 msgstr "SSL используется."
 
-#: diagnostics.py:208
+#: diagnostics.py:214
 msgid "SSL is not used."
 msgstr "SSL не используется."
 
-#: diagnostics.py:224
+#: diagnostics.py:230
 msgid "The statement_timeout startup parameter is supported."
 msgstr "Параметр подключения statement_timeout поддерживается сервером."
 
-#: diagnostics.py:228
+#: diagnostics.py:234
 msgid "The statement_timeout startup parameter is not supported."
 msgstr "Параметр подключения statement_timeout не поддерживается сервером."
 
-#: diagnostics.py:237
+#: diagnostics.py:243
 msgid "PostGIS extension"
 msgstr "Расширение PostGIS"
 
-#: diagnostics.py:244
+#: diagnostics.py:250
 msgid "PostGIS extension not found."
 msgstr "Расширение PostGIS не найдено."
 
-#: diagnostics.py:246
+#: diagnostics.py:252
 msgid "PostGIS extension version {}."
 msgstr "Версия расширения PostGIS {}."
 
-#: diagnostics.py:249
+#: diagnostics.py:255
 msgid "Number of geometry columns: {}."
 msgstr "Количество колонок геометрий: {}."
 
-#: diagnostics.py:252
+#: diagnostics.py:258
 msgid "Number of spatial reference systems: {}."
 msgstr "Количество систем координат: {}."
 
-#: diagnostics.py:296
+#: diagnostics.py:302
 msgid "Layer table"
 msgstr "Таблица слоя"
 
-#: diagnostics.py:304
+#: diagnostics.py:310
 msgid "Table not found."
 msgstr "Таблица не найдена."
 
-#: diagnostics.py:306
+#: diagnostics.py:312
 msgid "Table found, table type is {}."
 msgstr "Таблица найдена, тип таблицы {}."
 
-#: diagnostics.py:324
+#: diagnostics.py:330
 msgid "{} privilege is present."
 msgstr "Привилегия {} присутствует."
 
-#: diagnostics.py:326 diagnostics.py:328
+#: diagnostics.py:332 diagnostics.py:334
 msgid "{} privilege is absent."
 msgstr "Привилегия {} отсутствует."
 
-#: diagnostics.py:331
+#: diagnostics.py:337
 msgid "Number of records: {}."
 msgstr "Количество записей: {}."
 
-#: diagnostics.py:334
+#: diagnostics.py:340
 msgid "ID or geometry column isn't set."
 msgstr "Не установлена колонка ID или геометрии."
 
-#: diagnostics.py:341 nodepkg/layer-widget/LayerWidget.tsx:20
+#: diagnostics.py:347 nodepkg/layer-widget/LayerWidget.tsx:22
 msgid "ID column"
 msgstr "Поле ID"
 
-#: diagnostics.py:348 diagnostics.py:431
+#: diagnostics.py:354 diagnostics.py:437
 msgid "Column not found."
 msgstr "Колонка не найдена."
 
-#: diagnostics.py:353
+#: diagnostics.py:359
 msgid "Column found, but has non-integer type - {}."
 msgstr "Колонка найдена, но имеет не целочисленный тип - {}."
 
-#: diagnostics.py:355 diagnostics.py:444
+#: diagnostics.py:361 diagnostics.py:450
 msgid "Column found, type is {}."
 msgstr "Колонка найдена, тип {}."
 
-#: diagnostics.py:360
+#: diagnostics.py:366
 msgid "Column is the primary key."
 msgstr "Колонка является первичным ключем."
 
-#: diagnostics.py:363
+#: diagnostics.py:369
 msgid "Column is not the primary key."
 msgstr "Колонка не является первичным ключем."
 
-#: diagnostics.py:373
+#: diagnostics.py:379
 msgid "Column can be NULL."
 msgstr "Колонка может быть NULL."
 
-#: diagnostics.py:378
+#: diagnostics.py:384
 msgid "NULL values in the column."
 msgstr "В колонке найдены значения NULL."
 
-#: diagnostics.py:380
+#: diagnostics.py:386
 msgid "No NULL values in the column."
 msgstr "Значений NULL в колонке не найдено."
 
-#: diagnostics.py:382
+#: diagnostics.py:388
 msgid "Column cannot be NULL."
 msgstr "Колонка не может быть NULL."
 
-#: diagnostics.py:386
+#: diagnostics.py:392
 msgid "Unique index not found."
 msgstr "Уникальный индекс не найден."
 
-#: diagnostics.py:388
+#: diagnostics.py:394
 msgid "Unique index found."
 msgstr "Уникальный индекс найден."
 
-#: diagnostics.py:404
+#: diagnostics.py:410
 msgid "Non-unique values in the column."
 msgstr "В колонке есть не уникальные значения."
 
-#: diagnostics.py:406
+#: diagnostics.py:412
 msgid "All values are unique."
 msgstr "Все значения уникальны."
 
-#: diagnostics.py:411
+#: diagnostics.py:417
 msgid "Column is auto-incrementable."
 msgstr "Колонка авто-инкрементируемая."
 
-#: diagnostics.py:413
+#: diagnostics.py:419
 msgid "Column isn't auto-incrementable."
 msgstr "Колонка не авто-инкрементируемая."
 
-#: diagnostics.py:417 nodepkg/layer-widget/LayerWidget.tsx:21
+#: diagnostics.py:423 nodepkg/layer-widget/LayerWidget.tsx:23
 msgid "Geometry column"
 msgstr "Поле геометрии"
 
-#: diagnostics.py:441
+#: diagnostics.py:447
 msgid "Column found, but has an incompatible type - {}."
 msgstr "Колонка найдена, но имеет несовместимый тип - {}."
 
-#: diagnostics.py:447
+#: diagnostics.py:453
 msgid "Geometry SRID mismatch."
 msgstr "SRID геометрий не соответствуют."
 
-#: diagnostics.py:463
+#: diagnostics.py:469
 msgid "Failed to reproject extent to SRID {}."
 msgstr "Не удалось перепроецировать охват в SRID {}."
 
-#: diagnostics.py:470
+#: diagnostics.py:476
 msgid "Extent (SRID {}): {}."
 msgstr "Охват (SRID {}): {}."
 
-#: diagnostics.py:474
+#: diagnostics.py:480
 msgid "Field columns"
 msgstr "Колонки полей"
 
-#: diagnostics.py:481
+#: diagnostics.py:487
 msgid "Column of field '{}' not found."
 msgstr "Колонка поля '{}' не найдена."
 
-#: diagnostics.py:490
+#: diagnostics.py:496
 msgid "Column of field '{}' found, but has an incompatible type - {}."
 msgstr "Колонка поля '{}' найдена, но имеет несовместимый тип - {}."
 
-#: diagnostics.py:496
+#: diagnostics.py:502
 msgid "Column of field '{}' found, type is {}."
 msgstr "Колонка поля '{}' найдена, тип {}."
+
+#: diagnostics.py:507 nodepkg/layer-widget/LayerWidget.tsx:28
+msgid "WHERE expression"
+msgstr "Выражение WHERE"
+
+#: diagnostics.py:532
+msgid "WHERE expression can't be evaluated: {}."
+msgstr "Выражение WHERE не может быть вычислено: {}."
+
+#: diagnostics.py:534
+msgid "WHERE expression executed successfully."
+msgstr "Выражение WHERE выполнено успешно."
 
 #: exception.py:10
 msgid "External database error"
@@ -220,79 +232,79 @@ msgstr ""
 "https://www.postgresql.org/docs/current/errcodes-appendix.html. "
 "Дополнительные сведения могут быть доступны в журналах внешней базы данных."
 
-#: model.py:79 nodepkg/layer-widget/LayerWidget.tsx:67
+#: model.py:84 nodepkg/layer-widget/LayerWidget.tsx:70
 msgid "Point"
 msgstr "Точка"
 
-#: model.py:80 nodepkg/layer-widget/LayerWidget.tsx:68
+#: model.py:85 nodepkg/layer-widget/LayerWidget.tsx:71
 msgid "Line"
 msgstr "Линия"
 
-#: model.py:81 nodepkg/layer-widget/LayerWidget.tsx:69
+#: model.py:86 nodepkg/layer-widget/LayerWidget.tsx:72
 msgid "Polygon"
 msgstr "Полигон"
 
-#: model.py:82 nodepkg/layer-widget/LayerWidget.tsx:70
+#: model.py:87 nodepkg/layer-widget/LayerWidget.tsx:73
 msgid "Multipoint"
 msgstr "Мультиточка"
 
-#: model.py:83 nodepkg/layer-widget/LayerWidget.tsx:71
+#: model.py:88 nodepkg/layer-widget/LayerWidget.tsx:74
 msgid "Multiline"
 msgstr "Мультилиния"
 
-#: model.py:84 nodepkg/layer-widget/LayerWidget.tsx:72
+#: model.py:89 nodepkg/layer-widget/LayerWidget.tsx:75
 msgid "Multipolygon"
 msgstr "Мультиполигон"
 
-#: model.py:85 nodepkg/layer-widget/LayerWidget.tsx:73
+#: model.py:90 nodepkg/layer-widget/LayerWidget.tsx:76
 msgid "Point Z"
 msgstr "Точка Z"
 
-#: model.py:86 nodepkg/layer-widget/LayerWidget.tsx:74
+#: model.py:91 nodepkg/layer-widget/LayerWidget.tsx:77
 msgid "Line Z"
 msgstr "Линия Z"
 
-#: model.py:87 nodepkg/layer-widget/LayerWidget.tsx:75
+#: model.py:92 nodepkg/layer-widget/LayerWidget.tsx:78
 msgid "Polygon Z"
 msgstr "Полигон Z"
 
-#: model.py:88 nodepkg/layer-widget/LayerWidget.tsx:76
+#: model.py:93 nodepkg/layer-widget/LayerWidget.tsx:79
 msgid "Multipoint Z"
 msgstr "Мультиточка Z"
 
-#: model.py:89 nodepkg/layer-widget/LayerWidget.tsx:77
+#: model.py:94 nodepkg/layer-widget/LayerWidget.tsx:80
 msgid "Multiline Z"
 msgstr "Мультилиния Z"
 
-#: model.py:90 nodepkg/layer-widget/LayerWidget.tsx:78
+#: model.py:95 nodepkg/layer-widget/LayerWidget.tsx:81
 msgid "Multipolygon Z"
 msgstr "Мультиполигон Z"
 
-#: model.py:175 nodepkg/connection-widget/ConnectionWidget.tsx:99
+#: model.py:191 nodepkg/connection-widget/ConnectionWidget.tsx:136
 msgid "PostGIS connection"
 msgstr "Соединение PostGIS"
 
-#: model.py:264
+#: model.py:281
 msgid "Cannot connect to the database!"
 msgstr "Невозможно подключиться к базе данных!"
 
-#: model.py:302 nodepkg/layer-widget/LayerWidget.tsx:224
+#: model.py:332 nodepkg/layer-widget/LayerWidget.tsx:282
 msgid "PostGIS layer"
 msgstr "Слой PostGIS"
 
-#: model.py:362
+#: model.py:393
 msgid "Table '%(table)s' not found!"
 msgstr "Таблица '%(table)s' не найдена!"
 
-#: model.py:381
+#: model.py:412
 msgid "SRID missing in geometry_columns table! You should specify it manually."
 msgstr "SRID отсутствует в таблице geometry_columns! Необходимо указать SRID вручную."
 
-#: model.py:386
+#: model.py:417
 msgid "0 is an invalid SRID."
 msgstr "SRID не может быть равен 0."
 
-#: model.py:396
+#: model.py:427
 msgid ""
 "Geometry type missing in geometry_columns table! You should specify it "
 "manually."
@@ -300,45 +312,71 @@ msgstr ""
 "Тип геометрии отсутствует в таблице geometry_columns! Необходимо указать тип "
 "геометрии вручную."
 
-#: model.py:411
+#: model.py:442
 msgid "To use column as ID it should have integer type!"
 msgstr ""
 "Для использования поля в качестве идентификатора оно должно иметь "
 "целочисленный тип!"
 
-#: model.py:460 model.py:465
+#: model.py:491 model.py:496
 msgid "Column '%(column)s' not found!"
 msgstr "Поле '%(column)s' не найдено!"
 
-#: model.py:471 nodepkg/layer-widget/LayerWidget.tsx:23
+#: model.py:502 nodepkg/layer-widget/LayerWidget.tsx:25
 msgid "Geometry type"
 msgstr "Тип геометрии"
 
-#: nodepkg/connection-widget/ConnectionWidget.tsx:36
+#: nodepkg/connection-widget/ConnectionWidget.tsx:19
+msgid "WHERE functions"
+msgstr "Функции WHERE"
+
+#: nodepkg/connection-widget/ConnectionWidget.tsx:20
+msgid "Add function"
+msgstr "Добавить функцию"
+
+#: nodepkg/connection-widget/ConnectionWidget.tsx:21
+msgid "WHERE operators"
+msgstr "Операторы WHERE"
+
+#: nodepkg/connection-widget/ConnectionWidget.tsx:22
+msgid "Add operator"
+msgstr "Добавить оператор"
+
+#: nodepkg/connection-widget/ConnectionWidget.tsx:23
+msgid ""
+"For security reasons, only a limited set of safe functions and operators is "
+"allowed in layer WHERE clauses by default. You can specify additional "
+"functions here. Only include those you trust."
+msgstr ""
+"По соображениям безопасности в выражениях WHERE слоёв по умолчанию разрешён "
+"только ограниченный набор безопасных функций и операторов. Здесь можно "
+"указать дополнительные функции. Включайте только те, которым доверяете."
+
+#: nodepkg/connection-widget/ConnectionWidget.tsx:43
 msgid "Host"
 msgstr "Сервер"
 
-#: nodepkg/connection-widget/ConnectionWidget.tsx:41
+#: nodepkg/connection-widget/ConnectionWidget.tsx:48
 msgid "Port"
 msgstr "Порт"
 
-#: nodepkg/connection-widget/ConnectionWidget.tsx:52
+#: nodepkg/connection-widget/ConnectionWidget.tsx:59
 msgid "SSL mode"
 msgstr "Режим SSL"
 
-#: nodepkg/connection-widget/ConnectionWidget.tsx:64
+#: nodepkg/connection-widget/ConnectionWidget.tsx:71
 msgid "User"
 msgstr "Пользователь"
 
-#: nodepkg/connection-widget/ConnectionWidget.tsx:70
+#: nodepkg/connection-widget/ConnectionWidget.tsx:77
 msgid "Password"
 msgstr "Пароль"
 
-#: nodepkg/connection-widget/ConnectionWidget.tsx:80
+#: nodepkg/connection-widget/ConnectionWidget.tsx:87
 msgid "Database"
 msgstr "База данных"
 
-#: nodepkg/connection-widget/ConnectionWidget.tsx:89
+#: nodepkg/connection-widget/ConnectionWidget.tsx:126
 msgid "Pass user context"
 msgstr "Передавать контекст пользователя"
 
@@ -362,35 +400,35 @@ msgstr "Ошибка"
 msgid "Fields need to be updated due to autodetection"
 msgstr "Поля необходимо обновить из-за автоопределения"
 
-#: nodepkg/layer-widget/LayerWidget.tsx:17
+#: nodepkg/layer-widget/LayerWidget.tsx:19
 msgid "Connection"
 msgstr "Соединение"
 
-#: nodepkg/layer-widget/LayerWidget.tsx:18
+#: nodepkg/layer-widget/LayerWidget.tsx:20
 msgid "Schema"
 msgstr "Схема"
 
-#: nodepkg/layer-widget/LayerWidget.tsx:19
+#: nodepkg/layer-widget/LayerWidget.tsx:21
 msgid "Table"
 msgstr "Таблица"
 
-#: nodepkg/layer-widget/LayerWidget.tsx:22
+#: nodepkg/layer-widget/LayerWidget.tsx:24
 msgid "Autodetect"
 msgstr "Автоматически"
 
-#: nodepkg/layer-widget/LayerWidget.tsx:24
+#: nodepkg/layer-widget/LayerWidget.tsx:26
 msgid "SRID"
 msgstr "SRID"
 
-#: nodepkg/layer-widget/LayerWidget.tsx:25
+#: nodepkg/layer-widget/LayerWidget.tsx:27
 msgid "Fields"
 msgstr "Поля"
 
-#: nodepkg/layer-widget/LayerWidget.tsx:82
+#: nodepkg/layer-widget/LayerWidget.tsx:121
 msgid "Keep existing definitions untouched"
 msgstr "Оставить существующие определения без изменений"
 
-#: nodepkg/layer-widget/LayerWidget.tsx:83
+#: nodepkg/layer-widget/LayerWidget.tsx:122
 msgid "Update definitions from the database"
 msgstr "Обновить определения из базы данных"
 
@@ -401,3 +439,91 @@ msgstr "Диагностика"
 #: view.py:37
 msgid "PostGIS diagnostics"
 msgstr "Диагностика PostGIS"
+
+#: where_sql.py:228
+msgid "Invalid WHERE function: '{}'."
+msgstr "Недопустимая функция WHERE: '{}'."
+
+#: where_sql.py:234
+msgid "Invalid WHERE operator: '{}'."
+msgstr "Недопустимый оператор WHERE: '{}'."
+
+#: where_sql.py:242
+msgid "Invalid WHERE expression"
+msgstr "Недопустимое выражение WHERE"
+
+#: where_sql.py:244
+msgid "Invalid WHERE expression."
+msgstr "Некорректное выражение WHERE."
+
+#: where_sql.py:245
+msgid "The error occurs at character position {offset} in the expression."
+msgstr "Ошибка в выражении обнаружена в позиции {offset}."
+
+#: where_sql.py:271
+msgid "Invalid syntax in the WHERE expression."
+msgstr "Некорректный синтаксис в выражении WHERE."
+
+#: where_sql.py:275
+msgid "Unsupported construct in the WHERE expression."
+msgstr "Неподдерживаемая конструкция в выражении WHERE."
+
+#: where_sql.py:281
+msgid "Function '{}' is not allowed in the WHERE expression."
+msgstr "Функция '{}' не допускается в выражении WHERE."
+
+#: where_sql.py:283
+msgid ""
+"To use this function, add it to the list of allowed WHERE functions in the "
+"connection settings."
+msgstr ""
+"Для использования этой функции добавьте её в список разрешённых функций WHERE"
+" в настройках соединения."
+
+#: where_sql.py:293
+msgid "Operator '{}' is not allowed in the WHERE expression."
+msgstr "Оператор '{}' не допускается в выражении WHERE."
+
+#: where_sql.py:295
+msgid ""
+"To use this operator, add it to the list of allowed WHERE operators in the "
+"connection settings."
+msgstr ""
+"Для использования этого оператора добавьте его в список разрешённых "
+"операторов WHERE в настройках соединения."
+
+#: where_sql.py:324
+msgid "WHERE expression is empty."
+msgstr "Выражение WHERE пусто."
+
+#: where_sql.py:332
+msgid "Comments are not allowed in the WHERE expression."
+msgstr "Комментарии не допускаются в выражении WHERE."
+
+#: where_sql.py:343
+msgid ""
+"Backslashes are only supported in escaped (E'...') and dollar-quoted "
+"($$...$$) strings."
+msgstr ""
+"Обратные слеши поддерживаются только в экранированных (E'...') и "
+"доллар-кавычках ($$...$$) строках."
+
+#: where_sql.py:393
+msgid "Aggregate and window functions are not allowed in the WHERE expression."
+msgstr "Агрегатные и оконные функции не допускаются в выражении WHERE."
+
+#: where_sql.py:403
+msgid "Unsupported operator '{}' in the WHERE expression."
+msgstr "Неподдерживаемый оператор '{}' в выражении WHERE."
+
+#: where_sql.py:421
+msgid "Table columns in the WHERE expression must be unqualified."
+msgstr "Столбцы таблицы в выражении WHERE должны быть неквалифицированными."
+
+#: where_sql.py:437
+msgid "Type '{}' is not allowed in the WHERE expression."
+msgstr "Тип '{}' не допускается в выражении WHERE."
+
+#: where_sql.py:503
+msgid "WHERE expression is too long, maximum length is {} characters."
+msgstr "Выражение WHERE слишком длинное, максимальная длина — {} символов."

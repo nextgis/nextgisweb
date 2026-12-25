@@ -1,5 +1,3 @@
-from functools import partial
-
 from nextgisweb.lib.registry import DictRegistry
 
 from nextgisweb.feature_layer.aggregation import (
@@ -30,7 +28,7 @@ class SumAggregation(PgSumAggregation):
 
 def aggregate(feature_query, specs):
     """Execute aggregations using the feature query's table and WHERE context."""
-    _, col_map, where = feature_query.build_query_context()
+    tab, col_map, where = feature_query.build_query_context()
     resource = feature_query.layer
 
     scalar_specs = []
@@ -45,7 +43,10 @@ def aggregate(feature_query, specs):
 
     with resource.connect() as conn:
         results = {}
-        execute = partial(conn.execute, update=False)
+
+        def execute(query):
+            return conn.execute(query.select_from(tab), update=False)
+
         if scalar_specs:
             results.update(pg_batch_scalars(col_map, where, scalar_specs, execute))
         for idx, impl, spec in other_specs:
