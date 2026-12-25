@@ -32,6 +32,12 @@ export function getDefaultPlaceholder(
   }
 
   switch (field.datatype) {
+    case "STRING":
+      return getPlaceholder(
+        condition,
+        gettext("Empty string"),
+        isValueInputDisabled
+      );
     case "INTEGER":
       return getPlaceholder(
         condition,

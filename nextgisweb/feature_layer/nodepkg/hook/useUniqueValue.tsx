@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { UniqueValuesResult } from "@nextgisweb/feature-layer/type/api";
+import { Typography } from "@nextgisweb/gui/antd";
 import { errorModal } from "@nextgisweb/gui/error";
 import { useMemoDebounce, useRoute } from "@nextgisweb/pyramid/hook";
+import { gettext } from "@nextgisweb/pyramid/i18n";
 
 export function useUniqueValue({
   resourceId,
@@ -83,10 +85,20 @@ export function useUniqueValue({
 
     return data.buckets
       .filter((bucket) => bucket.key !== null)
-      .map(({ key, count }) => ({
-        label: `${String(key)}${count !== undefined ? ` (${count})` : ""}`,
-        value: String(key),
-      }));
+      .map(({ key, count }) => {
+        const value = String(key);
+        const suffix = count !== undefined ? ` (${count})` : "";
+        const label =
+          value === "" ? (
+            <Typography.Text type="secondary">
+              {gettext("Empty string")}
+              {suffix}
+            </Typography.Text>
+          ) : (
+            value + suffix
+          );
+        return { label, value };
+      });
   }, [data]);
 
   return { options, isLoading };

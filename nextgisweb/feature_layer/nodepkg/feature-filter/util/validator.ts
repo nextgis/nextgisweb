@@ -124,6 +124,23 @@ function validateDateTimeValue(
   }
 }
 
+function validateNumericValue(
+  fieldType: FeatureLayerFieldRead["datatype"],
+  value: unknown,
+  fieldName: string
+) {
+  const valueType = typeof value;
+  const expectsNumber = fieldType === "INTEGER" || fieldType === "REAL";
+  if (expectsNumber && valueType !== "number") {
+    throw new Error(
+      gettextf("Field '{fieldName}' expects a number, but got '{valueType}'")({
+        fieldName,
+        valueType,
+      })
+    );
+  }
+}
+
 export function validateConditionExpression(
   expression: unknown,
   fields: FeatureLayerFieldRead[]
@@ -191,6 +208,9 @@ export function validateConditionExpression(
           )
         );
       }
+      if (field.lookupTable) {
+        validateNumericValue(field.datatype, item, fieldName);
+      }
     }
     if (isTemporalDatatype(field.datatype)) {
       for (const item of values) {
@@ -206,16 +226,7 @@ export function validateConditionExpression(
         validateDateTimeValue(fieldType, value, fieldName);
       } else {
         const valueType = typeof value;
-        if (
-          (fieldType === "INTEGER" || fieldType === "REAL") &&
-          valueType !== "number"
-        ) {
-          throw new Error(
-            gettextf(
-              "Field '{fieldName}' expects a number, but got '{valueType}'"
-            )({ fieldName, valueType })
-          );
-        }
+        validateNumericValue(fieldType, value, fieldName);
         if (fieldType === "BIGINT" && valueType !== "string") {
           throw new Error(
             gettextf(

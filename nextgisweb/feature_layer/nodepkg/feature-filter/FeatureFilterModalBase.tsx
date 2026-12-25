@@ -65,7 +65,7 @@ export function FeatureFilterModalBase<P extends ControlledFilterEditorProps>({
     >
       <EditorComponent
         {...(editorProps as P)}
-        value={filter}
+        value={value}
         onChange={setFilter}
         onApply={handleApply}
         onCancel={handleClose}

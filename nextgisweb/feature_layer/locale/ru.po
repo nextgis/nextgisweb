@@ -62,7 +62,7 @@ msgstr "Выражения фильтра не поддерживаются."
 msgid "File name parameter '{}' is not valid."
 msgstr "Недопустимое имя файла '{}'."
 
-#: api_mvt.py:95
+#: api_mvt.py:74
 msgid "Resource (ID={}) has no geometry, MVT tiles are not available."
 msgstr "Ресурс (ID={}) не имеет геометрии, MVT-тайлы недоступны."
 
@@ -138,7 +138,7 @@ msgstr "Закрыть"
 
 #: nodepkg/archive-manage/ArchiveManageWidget.tsx:35
 #: nodepkg/export-form/ExportForm.tsx:416
-#: nodepkg/feature-grid/component/ExportAction.tsx:32
+#: nodepkg/feature-grid/component/ExportAction.tsx:34
 #: nodepkg/resource-action-plugin.tsx:63 view.py:93 view.py:117
 msgid "Export"
 msgstr "Экспорт"
@@ -147,11 +147,11 @@ msgstr "Экспорт"
 msgid "Import"
 msgstr "Импорт"
 
-#: nodepkg/attribute-editor/AttributeEditorFields.tsx:34
+#: nodepkg/attribute-editor/AttributeEditorFields.tsx:35
 msgid "Set field value to NULL (No data)"
 msgstr "Установить для атрибута значение NULL (Нет данных)"
 
-#: nodepkg/attribute-editor/AttributeEditorFields.tsx:35
+#: nodepkg/attribute-editor/AttributeEditorFields.tsx:36
 msgid "There are no attributes in the vector layer"
 msgstr "В векторном слое нет атрибутов"
 
@@ -161,7 +161,7 @@ msgstr "Атрибуты"
 
 #: nodepkg/control-panel-plugin.tsx:11
 #: nodepkg/settings-widget/SettingsWidget.tsx:12 versioning/model.py:116
-#: view.py:157
+#: view.py:153
 msgid "Feature versioning"
 msgstr "Версионирование объектов"
 
@@ -299,44 +299,44 @@ msgstr "Не удалось применить фильтр"
 msgid "Failed to generate filter"
 msgstr "Не удалось сгенерировать фильтр"
 
-#: nodepkg/feature-filter/FilterEditorStore.ts:111
+#: nodepkg/feature-filter/FilterEditorStore.ts:115
 msgid "Failed to generate JSON from filter state:"
 msgstr "Ошибка при генерации JSON из состояния фильтра:"
 
-#: nodepkg/feature-filter/FilterEditorStore.ts:132
+#: nodepkg/feature-filter/FilterEditorStore.ts:145
 msgid "Failed to parse JSON, falling back to JSON tab."
 msgstr "Ошибка при парсинге JSON, возвращаемся к вкладке JSON."
 
-#: nodepkg/feature-filter/FilterEditorStore.ts:244
+#: nodepkg/feature-filter/FilterEditorStore.ts:254
 msgid "Cannot delete the root group."
 msgstr "Невозможно удалить корневую группу."
 
-#: nodepkg/feature-filter/FilterEditorStore.ts:348
+#: nodepkg/feature-filter/FilterEditorStore.ts:358
 msgid "Failed to parse filter expression:"
 msgstr "Ошибка при парсинге выражения фильтра:"
 
-#: nodepkg/feature-filter/FilterEditorStore.ts:354
+#: nodepkg/feature-filter/FilterEditorStore.ts:364
 msgid "Invalid filter value"
 msgstr "Некорректное значение фильтра"
 
-#: nodepkg/feature-filter/FilterEditorStore.ts:368
-#: nodepkg/feature-filter/FilterEditorStore.ts:392
+#: nodepkg/feature-filter/FilterEditorStore.ts:378
+#: nodepkg/feature-filter/FilterEditorStore.ts:402
 msgid "Invalid JSON or filter structure"
 msgstr "Некорректный JSON или структура фильтра"
 
-#: nodepkg/feature-filter/FilterEditorStore.ts:643
+#: nodepkg/feature-filter/FilterEditorStore.ts:658
 msgid "Validation failed"
 msgstr "Ошибка валидации"
 
-#: nodepkg/feature-filter/component/FilterCondition.tsx:39
+#: nodepkg/feature-filter/component/FilterCondition.tsx:34
 msgid "Delete condition"
 msgstr "Удалить условие"
 
-#: nodepkg/feature-filter/component/FilterCondition.tsx:41
+#: nodepkg/feature-filter/component/FilterCondition.tsx:36
 msgid "Select field"
 msgstr "Выберите поле"
 
-#: nodepkg/feature-filter/component/FilterCondition.tsx:42
+#: nodepkg/feature-filter/component/FilterCondition.tsx:37
 msgid "Operator"
 msgstr "Оператор"
 
@@ -356,21 +356,21 @@ msgstr "Условие"
 msgid "Group"
 msgstr "Группа"
 
-#: nodepkg/feature-filter/component/FilterValueInput.tsx:33
+#: nodepkg/feature-filter/component/FilterValueInput.tsx:35
 #: nodepkg/feature-filter/util/placeholder.ts:15
 msgid "No value"
 msgstr "Нет значения"
 
-#: nodepkg/feature-filter/component/FilterValueInput.tsx:34
+#: nodepkg/feature-filter/component/FilterValueInput.tsx:36
 #: nodepkg/feature-filter/util/placeholder.ts:16
 msgid "Any value"
 msgstr "Любое значение"
 
-#: nodepkg/feature-filter/component/FilterValueInput.tsx:35
+#: nodepkg/feature-filter/component/FilterValueInput.tsx:37
 msgid "Invalid field"
 msgstr "Некорректное поле"
 
-#: nodepkg/feature-filter/component/FilterValueInput.tsx:36
+#: nodepkg/feature-filter/component/FilterValueInput.tsx:38
 msgid "Field not found"
 msgstr "Поле не найдено"
 
@@ -434,31 +434,35 @@ msgstr "Не подобно (без учета регистра)"
 msgid "Enter values and press Enter"
 msgstr "Введите значения и нажмите Enter"
 
-#: nodepkg/feature-filter/util/placeholder.ts:38
+#: nodepkg/feature-filter/util/placeholder.ts:38 nodepkg/hook/useUniqueValue.tsx:94
+msgid "Empty string"
+msgstr "Пустая строка"
+
+#: nodepkg/feature-filter/util/placeholder.ts:44
 msgid "Enter integer"
 msgstr "Введите целое число"
 
-#: nodepkg/feature-filter/util/placeholder.ts:44
+#: nodepkg/feature-filter/util/placeholder.ts:50
 msgid "Enter big integer"
 msgstr "Введите большое целое число"
 
-#: nodepkg/feature-filter/util/placeholder.ts:50
+#: nodepkg/feature-filter/util/placeholder.ts:56
 msgid "Enter number"
 msgstr "Введите число"
 
-#: nodepkg/feature-filter/util/placeholder.ts:56
+#: nodepkg/feature-filter/util/placeholder.ts:62
 msgid "Select date"
 msgstr "Выберите дату"
 
-#: nodepkg/feature-filter/util/placeholder.ts:62
+#: nodepkg/feature-filter/util/placeholder.ts:68
 msgid "Select time"
 msgstr "Выберите время"
 
-#: nodepkg/feature-filter/util/placeholder.ts:68
+#: nodepkg/feature-filter/util/placeholder.ts:74
 msgid "Select date and time"
 msgstr "Выберите дату и время"
 
-#: nodepkg/feature-filter/util/placeholder.ts:74
+#: nodepkg/feature-filter/util/placeholder.ts:80
 msgid "Enter value"
 msgstr "Введите значение"
 
@@ -488,28 +492,32 @@ msgstr ""
 "Поле '{fieldName}' ожидает тип {fieldType} в формате '{expectedFormat}', но "
 "получено '{value}'"
 
-#: nodepkg/feature-filter/util/validator.ts:132
+#: nodepkg/feature-filter/util/validator.ts:136
+msgid "Field '{fieldName}' expects a number, but got '{valueType}'"
+msgstr "Поле '{fieldName}' ожидает число, но получено '{valueType}'"
+
+#: nodepkg/feature-filter/util/validator.ts:149
 msgid "Condition expression must be an array"
 msgstr "Выражение условия должно быть массивом"
 
-#: nodepkg/feature-filter/util/validator.ts:138
+#: nodepkg/feature-filter/util/validator.ts:155
 msgid "Invalid operator: '{operator}'"
 msgstr "Некорректный оператор: '{operator}'"
 
-#: nodepkg/feature-filter/util/validator.ts:144
-#: nodepkg/feature-filter/util/validator.ts:160
+#: nodepkg/feature-filter/util/validator.ts:161
+#: nodepkg/feature-filter/util/validator.ts:177
 msgid "Operator '{operator}' expects 1 argument, but got '{length}'"
 msgstr "Оператор '{operator}' ожидает 1 аргумент, но получено '{length}'"
 
-#: nodepkg/feature-filter/util/validator.ts:152
+#: nodepkg/feature-filter/util/validator.ts:169
 msgid "Operator '{operator}' expects at least {min} value argument"
 msgstr "Оператор '{operator}' ожидает хотя бы {min} аргумент"
 
-#: nodepkg/feature-filter/util/validator.ts:178
+#: nodepkg/feature-filter/util/validator.ts:195
 msgid "Operator '{operator}' is not supported for field type '{fieldType}'"
 msgstr "Оператор '{operator}' не поддерживается для типа поля '{fieldType}'"
 
-#: nodepkg/feature-filter/util/validator.ts:189
+#: nodepkg/feature-filter/util/validator.ts:206
 msgid ""
 "Values for 'in' operator cannot be arrays (must be flattened) or property "
 "references."
@@ -517,27 +525,23 @@ msgstr ""
 "Значения для оператора 'in' не могут быть массивами (должны быть "
 "развернутыми) или ссылками на свойства."
 
-#: nodepkg/feature-filter/util/validator.ts:214
-msgid "Field '{fieldName}' expects a number, but got '{valueType}'"
-msgstr "Поле '{fieldName}' ожидает число, но получено '{valueType}'"
-
-#: nodepkg/feature-filter/util/validator.ts:221
+#: nodepkg/feature-filter/util/validator.ts:232
 msgid "Field '{fieldName}' expects a string, but got '{valueType}'"
 msgstr "Поле '{fieldName}' ожидает строку, но получено '{valueType}'"
 
-#: nodepkg/feature-filter/util/validator.ts:238
+#: nodepkg/feature-filter/util/validator.ts:249
 msgid "Expression must be an array"
 msgstr "Выражение должно быть массивом"
 
-#: nodepkg/feature-filter/util/validator.ts:250
+#: nodepkg/feature-filter/util/validator.ts:261
 msgid "Group operator must have at least one argument"
 msgstr "Групповой оператор должен иметь хотя бы один аргумент"
 
-#: nodepkg/feature-filter/util/validator.ts:256
+#: nodepkg/feature-filter/util/validator.ts:267
 msgid "All arguments to group operator must be arrays"
 msgstr "Все аргументы группового оператора должны быть массивами"
 
-#: nodepkg/feature-filter/util/validator.ts:270
+#: nodepkg/feature-filter/util/validator.ts:281
 msgid "Unknown or invalid root operator: '{operator}'"
 msgstr "Неизвестный или некорректный корневой оператор: '{operator}'"
 
@@ -554,35 +558,35 @@ msgstr "Открыть настройки таблицы"
 msgid "Refresh table"
 msgstr "Обновить таблицу"
 
-#: nodepkg/feature-grid/FeatureGridActions.tsx:38
+#: nodepkg/feature-grid/FeatureGridActions.tsx:42
 msgid "Open"
 msgstr "Открыть"
 
-#: nodepkg/feature-grid/FeatureGridActions.tsx:39
+#: nodepkg/feature-grid/FeatureGridActions.tsx:43
 msgid "Open on a new page"
 msgstr "Открывать на новой странице"
 
-#: nodepkg/feature-grid/FeatureGridActions.tsx:40
+#: nodepkg/feature-grid/FeatureGridActions.tsx:44
 msgid "Delete"
 msgstr "Удалить"
 
-#: nodepkg/feature-grid/FeatureGridActions.tsx:41
+#: nodepkg/feature-grid/FeatureGridActions.tsx:45
 msgid "Edit"
 msgstr "Редактировать"
 
-#: nodepkg/feature-grid/FeatureGridActions.tsx:42
+#: nodepkg/feature-grid/FeatureGridActions.tsx:46
 msgid "Edit on a new page"
 msgstr "Редактировать на новой странице"
 
-#: nodepkg/feature-grid/FeatureGridActions.tsx:43
+#: nodepkg/feature-grid/FeatureGridActions.tsx:47
 msgid "Create"
 msgstr "Создать"
 
-#: nodepkg/feature-grid/FeatureGridActions.tsx:45
+#: nodepkg/feature-grid/FeatureGridActions.tsx:49
 msgid "Search..."
 msgstr "Поиск..."
 
-#: nodepkg/feature-grid/FeatureGridActions.tsx:46
+#: nodepkg/feature-grid/FeatureGridActions.tsx:50
 msgid "Advanced filter"
 msgstr "Расширенный фильтр"
 
@@ -606,11 +610,11 @@ msgstr "Мин"
 msgid "Max"
 msgstr "Макс"
 
-#: nodepkg/feature-grid/component/ExportAction.tsx:33
+#: nodepkg/feature-grid/component/ExportAction.tsx:35
 msgid "Advanced export"
 msgstr "Расширенный экспорт"
 
-#: nodepkg/feature-grid/component/ExportAction.tsx:34
+#: nodepkg/feature-grid/component/ExportAction.tsx:36
 msgid "Use filters"
 msgstr "Использовать фильтры"
 
@@ -704,20 +708,19 @@ msgstr "Не используется"
 msgid "Field"
 msgstr "Поле"
 
-#: nodepkg/filtered-count/FilteredCount.tsx:66
-msgid "{filtered_count} of {total_count}"
-msgstr "{filtered_count} из {total_count}"
-
-#: nodepkg/filtered-count/FilteredCount.tsx:72
-#: nodepkg/filtered-count/FilteredCount.tsx:106
+#: nodepkg/filtered-count/FilteredCount.tsx:12
 msgid "Feature count"
 msgstr "Количество объектов"
+
+#: nodepkg/filtered-count/FilteredCount.tsx:72
+msgid "{filtered_count} of {total_count}"
+msgstr "{filtered_count} из {total_count}"
 
 #: nodepkg/geometry-editor/plugin.ts:17
 msgid "Geometry"
 msgstr "Геометрия"
 
-#: nodepkg/geometry-editor/util/component/ZoomToResourceBtn.tsx:36
+#: nodepkg/geometry-editor/util/component/ZoomToResourceBtn.tsx:39
 msgid "Zoom to layer extent"
 msgstr "Перейти к охвату слоя"
 

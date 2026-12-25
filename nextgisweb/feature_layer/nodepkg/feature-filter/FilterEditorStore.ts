@@ -21,8 +21,12 @@ import type {
   GroupExpr,
   LogicalOp,
 } from "./type";
-import { getDefaultValue } from "./util/condition-value";
-import { fieldRefToExpression, getDefaultFieldRef } from "./util/field-ref";
+import { hasConditionValue, isListOperator } from "./util/condition-value";
+import {
+  fieldRefToExpression,
+  getDefaultFieldRef,
+  resolveFieldRef,
+} from "./util/field-ref";
 import { parseFilterExpression } from "./util/parser";
 import { validateFilterExpression } from "./util/validator";
 
@@ -120,11 +124,20 @@ export class FilterEditorStore {
         try {
           const parsedJson = JSON.parse(this.jsonValue);
           if (validateFilterExpression(parsedJson, this.fields)) {
-            const newFilterState = parseFilterExpression(
-              parsedJson,
-              this.generateTransientId
+            // Keep incomplete rows when the JSON was only viewed.
+            const current = this.convertToFilterExpression(
+              this.filterState.rootGroup
             );
-            this.filterState = { rootGroup: newFilterState };
+            const filterChanged =
+              stringifyExpresion(parsedJson) !== stringifyExpresion(current);
+            if (filterChanged) {
+              this.filterState = {
+                rootGroup: parseFilterExpression(
+                  parsedJson,
+                  this.generateTransientId
+                ),
+              };
+            }
             this.isValid = true;
           }
         } catch (error) {
@@ -166,15 +179,12 @@ export class FilterEditorStore {
       return;
     }
 
-    const operator = "==";
-    const value = getDefaultValue(this.fields, firstField, operator);
-
     const newCondition: FilterCondition = {
       id: this.generateTransientId(),
       type: "condition",
       field: firstField,
-      operator,
-      value,
+      operator: "==",
+      value: undefined,
     };
     const group = this._findGroupById(this.filterState.rootGroup, groupId);
     if (group) {
@@ -566,8 +576,8 @@ export class FilterEditorStore {
       const fieldExpression = fieldRefToExpression(field);
       if (operator === "is_null" || operator === "!is_null") {
         expressions.push([operator, fieldExpression]);
-      } else if (value !== undefined && value !== null) {
-        if (operator === "in" || operator === "!in") {
+      } else if (hasConditionValue(value)) {
+        if (isListOperator(operator)) {
           if (Array.isArray(value)) {
             expressions.push([
               operator,
@@ -591,6 +601,11 @@ export class FilterEditorStore {
           }
         } else if (typeof value === "string" || typeof value === "number") {
           expressions.push([operator, fieldExpression, value]);
+        }
+      } else if (value !== null && !isListOperator(operator)) {
+        const fieldInfo = resolveFieldRef(this.fields, field);
+        if (fieldInfo?.datatype === "STRING") {
+          expressions.push([operator, fieldExpression, ""]);
         }
       }
     };

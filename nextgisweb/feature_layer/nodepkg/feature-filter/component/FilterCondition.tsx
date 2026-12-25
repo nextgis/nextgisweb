@@ -14,16 +14,12 @@ import { marshalFieldValue } from "../../util/ngwAttributes";
 import type { FilterEditorStore } from "../FilterEditorStore";
 import { OPERATORS } from "../type";
 import type {
-  CmpOp,
   ConditionValue,
-  EqNeOp,
   FilterCondition as FilterConditionType,
-  IlikeOp,
-  InOp,
-  IsNullOp,
+  Operator,
   ResolvedFieldRef,
 } from "../type";
-import { getMigratedConditionValue } from "../util/condition-value";
+import { getValueForOperator } from "../util/condition-value";
 import {
   fieldRefToSelectValue,
   listFieldRefs,
@@ -121,35 +117,17 @@ export const FilterCondition = observer(
         ? condition.operator
         : (nextOperatorOptions[0] ?? condition.operator);
 
-      const nextValue = getMigratedConditionValue({
-        fields: store.fields,
-        currentField: condition.field,
-        currentOperator: condition.operator,
-        currentValue: condition.value,
-        nextField: field,
-        nextOperator,
-      });
       store.updateCondition(condition.id, {
         field,
         operator: nextOperator,
-        value: nextValue,
+        value: undefined,
       });
     };
 
-    const handleOperatorChange = (
-      operator: EqNeOp | CmpOp | InOp | IsNullOp | IlikeOp
-    ) => {
-      const value = getMigratedConditionValue({
-        fields: store.fields,
-        currentField: condition.field,
-        currentOperator: condition.operator,
-        currentValue: condition.value,
-        nextField: condition.field,
-        nextOperator: operator,
-      });
+    const handleOperatorChange = (operator: Operator) => {
       store.updateCondition(condition.id, {
         operator,
-        value,
+        value: getValueForOperator(currentField, condition, operator),
       });
     };
 

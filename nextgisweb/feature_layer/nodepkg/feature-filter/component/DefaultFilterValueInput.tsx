@@ -46,6 +46,7 @@ export function DefaultFilterValueInput({
 
     return (
       <Select
+        allowClear
         mode="tags"
         value={normalizedValue}
         onChange={handleTagChange}
@@ -65,6 +66,7 @@ export function DefaultFilterValueInput({
     case "INTEGER":
       return (
         <InputInteger
+          allowClear
           value={value as number}
           onChange={onChange}
           placeholder={placeholder}
@@ -75,6 +77,7 @@ export function DefaultFilterValueInput({
     case "BIGINT":
       return (
         <InputBigInteger
+          allowClear
           value={value as string}
           onChange={onChange}
           placeholder={placeholder}
@@ -85,6 +88,7 @@ export function DefaultFilterValueInput({
     case "REAL":
       return (
         <InputNumber
+          allowClear
           value={value as number}
           onChange={onChange}
           step={0.01}
@@ -96,6 +100,7 @@ export function DefaultFilterValueInput({
     case "DATE":
       return (
         <DatePicker
+          allowClear
           value={value as Dayjs}
           onChange={handleDateLikeChange}
           placeholder={placeholder}
@@ -106,6 +111,7 @@ export function DefaultFilterValueInput({
     case "TIME":
       return (
         <TimePicker
+          allowClear
           value={value as Dayjs}
           onChange={handleDateLikeChange}
           placeholder={placeholder}
@@ -116,6 +122,7 @@ export function DefaultFilterValueInput({
     case "DATETIME":
       return (
         <DateTimePicker
+          allowClear
           value={value as Dayjs}
           onChange={handleDateLikeChange}
           placeholder={placeholder}
@@ -125,6 +132,7 @@ export function DefaultFilterValueInput({
     case "BOOLEAN":
       return (
         <BooleanInput
+          allowClear
           style={{ width: "100%" }}
           value={value}
           onChange={onChange}
@@ -136,6 +144,7 @@ export function DefaultFilterValueInput({
     default:
       return (
         <InputValue
+          allowClear
           value={value as string}
           onChange={onChange}
           placeholder={placeholder}

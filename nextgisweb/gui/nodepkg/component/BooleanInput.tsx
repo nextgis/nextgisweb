@@ -15,7 +15,7 @@ export function BooleanInput({
     <Select
       value={value === null ? undefined : Number(value)}
       disabled={disabled}
-      onChange={(val) => onChange?.(Boolean(val))}
+      onChange={(val) => onChange?.(val === undefined ? null : Boolean(val))}
       options={[
         { value: 1, label: gettext("True") },
         { value: 0, label: gettext("False") },

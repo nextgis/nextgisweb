@@ -1,3 +1,5 @@
+import { observer } from "mobx-react-lite";
+
 import { InputValue } from "@nextgisweb/gui/antd";
 import { gettext } from "@nextgisweb/pyramid/i18n";
 
@@ -42,7 +44,7 @@ interface FilterValueInputProps {
   onChange: (val: ValueInput) => void;
 }
 
-export function FilterValueInput({
+export const FilterValueInput = observer(function FilterValueInput({
   field,
   condition,
   valueWidget,
@@ -103,4 +105,4 @@ export function FilterValueInput({
       onChange={onChange}
     />
   );
-}
+});
