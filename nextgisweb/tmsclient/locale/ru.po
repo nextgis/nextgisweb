@@ -1,8 +1,8 @@
-#: api.py:58 tile_fetcher.py:101
+#: api.py:58
 msgid "The remote server returned an unexpected HTTP status code ({})."
 msgstr "Удаленный сервер вернул неожиданный код статуса HTTP ({})."
 
-#: api.py:66 tile_fetcher.py:92
+#: api.py:66
 msgid "Unable to get a response from the remote server."
 msgstr "Не удалось получить ответ от удаленного сервера."
 
@@ -15,19 +15,19 @@ msgstr "Не удалось разобрать JSON-ответ от удален
 msgid "TMS connection"
 msgstr "Соединение TMS"
 
-#: model.py:113
+#: model.py:112
 msgid "API key required."
 msgstr "API ключ является обязательным."
 
-#: model.py:157
+#: model.py:156
 msgid "Zoom is out of range."
 msgstr "Масштаб вне диапазона"
 
-#: model.py:165 nodepkg/tmsclient-layer/TmsClientLayerWidget.tsx:195
+#: model.py:164 nodepkg/tmsclient-layer/TmsClientLayerWidget.tsx:195
 msgid "TMS layer"
 msgstr "Слой TMS"
 
-#: model.py:309
+#: model.py:308 tile_fetcher.py:25
 msgid "Layer name required."
 msgstr "Имя слоя является обязательным."
 
@@ -95,10 +95,3 @@ msgstr "Размер тайла"
 #: nodepkg/tmsclient-layer/TmsClientLayerWidget.tsx:185
 msgid "Extent"
 msgstr "Охват"
-
-#: tile_fetcher.py:37
-msgid "The remote server did not respond in time."
-msgstr "Удаленный сервер не ответил вовремя."
-
-#~ msgid "An unexpected HTTP status code was received from the remote server."
-#~ msgstr "От удаленного сервера получен неожиданный код статуса HTTP."
