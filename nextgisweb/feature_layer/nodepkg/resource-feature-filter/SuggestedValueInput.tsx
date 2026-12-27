@@ -37,7 +37,9 @@ export function UniqueValueInput({
     input: string,
     option?: { label?: unknown; value?: unknown }
   ) =>
-    String(option?.label ?? option?.value ?? "")
+    String(
+      typeof option?.label === "string" ? option.label : (option?.value ?? "")
+    )
       .toLowerCase()
       .includes(input.toLowerCase());
 
@@ -45,9 +47,13 @@ export function UniqueValueInput({
     setSearch(nextSearch);
   };
 
+  const onClear = () => setSearch("");
+
   if (isMultiple) {
     return (
       <Select
+        allowClear
+        onClear={onClear}
         mode="tags"
         value={Array.isArray(value) ? value.map(String) : []}
         options={options}
@@ -60,10 +66,13 @@ export function UniqueValueInput({
 
   return (
     <AutoComplete
+      allowClear
+      onClear={onClear}
       value={value !== null ? String(value) : undefined}
       options={options}
       showSearch={{ filterOption, onSearch }}
       {...rest}
+      onChange={(next) => rest.onChange(next ?? "")}
     />
   );
 }

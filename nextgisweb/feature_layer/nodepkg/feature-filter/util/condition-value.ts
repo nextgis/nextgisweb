@@ -1,36 +1,6 @@
-import dayjs, { isDayjs } from "dayjs";
-import type { Dayjs } from "dayjs";
+import type { FeatureLayerFieldDatatype } from "@nextgisweb/feature-layer/type/api";
 
-import type {
-  FeatureLayerFieldDatatype,
-  FeatureLayerFieldRead,
-} from "@nextgisweb/feature-layer/type/api";
-
-import {
-  marshalFieldValue,
-  unmarshalFieldValue,
-} from "../../util/ngwAttributes";
-import type {
-  FieldRef,
-  FilterCondition,
-  Operator,
-  OperatorValueMap,
-} from "../type";
-
-import { resolveFieldRef } from "./field-ref";
-
-type TemporalDatatype = Extract<
-  FeatureLayerFieldDatatype,
-  "DATE" | "TIME" | "DATETIME"
->;
-
-type ScalarConditionValue = Exclude<
-  FilterCondition["value"],
-  Array<string | number> | undefined
->;
-
-const INTEGER_RE = /^[+-]?\d+$/;
-const TIME_RE = /^\d{2}:\d{2}:\d{2}$/;
+import type { FilterCondition, Operator, ResolvedFieldRef } from "../type";
 
 function isNullOperator(
   operator: Operator
@@ -38,222 +8,75 @@ function isNullOperator(
   return operator === "is_null" || operator === "!is_null";
 }
 
-function isListOperator(operator: Operator): operator is "in" | "!in" {
+export function isListOperator(operator: Operator): operator is "in" | "!in" {
   return operator === "in" || operator === "!in";
 }
 
-function isTemporalDatatype(
-  datatype: FeatureLayerFieldDatatype
-): datatype is TemporalDatatype {
-  return ["DATE", "TIME", "DATETIME"].includes(datatype);
+export function isIlikeOperator(operator: Operator) {
+  return operator === "ilike" || operator === "!ilike";
 }
 
-function hasNonEmptyStringValue(value: ScalarConditionValue): boolean {
-  return typeof value !== "string" || value.trim() !== "";
-}
-
-function normalizeBigIntString(value: string): string | undefined {
-  const trimmedValue = value.trim();
-  if (!INTEGER_RE.test(trimmedValue)) return undefined;
-  try {
-    return BigInt(trimmedValue).toString();
-  } catch {
-    return undefined;
-  }
-}
-
-function getTemporalDayjsValue(
-  sourceDatatype: FeatureLayerFieldDatatype | undefined,
-  targetDatatype: TemporalDatatype,
-  value: ScalarConditionValue
-): Dayjs | undefined {
-  if (
-    sourceDatatype &&
-    isTemporalDatatype(sourceDatatype) &&
-    (typeof value === "string" || typeof value === "number")
-  ) {
-    const temporalValue = unmarshalFieldValue(sourceDatatype, value);
-    if (isDayjs(temporalValue) && temporalValue.isValid()) {
-      if (sourceDatatype === "TIME" && targetDatatype !== "TIME") {
-        return undefined;
-      }
-      return temporalValue.utc();
-    }
-  }
-
-  if (typeof value !== "string") return undefined;
-
-  const trimmedValue = value.trim();
-  if (!trimmedValue) return undefined;
-
-  if (targetDatatype === "TIME") {
-    if (!TIME_RE.test(trimmedValue)) return undefined;
-    const timeValue = dayjs.utc(`1970-01-01T${trimmedValue}`);
-    return timeValue.isValid() ? timeValue : undefined;
-  }
-
-  const parsedValue = dayjs.utc(trimmedValue);
-  return parsedValue.isValid() ? parsedValue : undefined;
-}
-
-const CONVERSION_MAP: Partial<
-  Record<
-    FeatureLayerFieldDatatype,
-    (
-      val: ScalarConditionValue,
-      srcDt?: FeatureLayerFieldDatatype
-    ) => string | number | undefined
-  >
-> = {
-  STRING: (val) => {
-    if (typeof val === "string") return val;
-    if (typeof val === "number")
-      return Number.isFinite(val) ? String(val) : undefined;
-    if (typeof val === "boolean") return String(val);
-    return undefined;
-  },
-  INTEGER: (val) => {
-    const n = typeof val === "string" ? Number(val.trim()) : val;
-    return typeof n === "number" && Number.isSafeInteger(n) ? n : undefined;
-  },
-  REAL: (val) => {
-    const n = typeof val === "string" ? Number(val.trim()) : val;
-    return typeof n === "number" && Number.isFinite(n) ? n : undefined;
-  },
-  BIGINT: (val) => {
-    if (typeof val === "string") return normalizeBigIntString(val);
-    if (typeof val === "number")
-      return Number.isSafeInteger(val) ? String(val) : undefined;
-    return undefined;
-  },
-};
-
-function convertScalarValue(
-  targetDatatype: FeatureLayerFieldDatatype,
-  value: ScalarConditionValue,
-  sourceDatatype?: FeatureLayerFieldDatatype
-): string | number | undefined {
-  if (value === null || value === undefined) return undefined;
-
-  if (isTemporalDatatype(targetDatatype)) {
-    const temporalValue = getTemporalDayjsValue(
-      sourceDatatype,
-      targetDatatype,
-      value
-    );
-    if (!temporalValue) return undefined;
-    const marshaled = marshalFieldValue(targetDatatype, temporalValue);
-    return typeof marshaled === "string" ? marshaled : undefined;
-  }
-
-  const converter = CONVERSION_MAP[targetDatatype];
-  return converter ? converter(value, sourceDatatype) : undefined;
-}
-
-function getScalarValues(
-  operator: Operator,
+export function hasConditionValue(
   value: FilterCondition["value"]
-): ScalarConditionValue[] | undefined {
-  if (isNullOperator(operator)) return undefined;
-  if (value === undefined || value === null) return undefined;
-
-  const isValueArray = Array.isArray(value);
-
-  if (isListOperator(operator)) {
-    return isValueArray ? value : [value];
+): value is NonNullable<FilterCondition["value"]> {
+  if (Array.isArray(value)) {
+    return value.length > 0;
   }
-
-  if (isValueArray) {
-    return value.length > 0 ? [value[0]] : undefined;
-  }
-
-  return [value];
+  return value !== undefined && value !== null && value !== "";
 }
 
-export const getDefaultValue = <O extends keyof OperatorValueMap>(
-  fields: FeatureLayerFieldRead[],
-  field: FieldRef,
-  operator: O
-): OperatorValueMap[O] => {
-  const fieldInfo = resolveFieldRef(fields, field);
-  let defaultValue: any = undefined;
+export function getValueForOperator(
+  field: ResolvedFieldRef | undefined,
+  condition: FilterCondition,
+  operator: Operator
+): FilterCondition["value"] {
+  const { value } = condition;
+  const canKeepValue = !isNullOperator(operator) && hasConditionValue(value);
+  if (!field || !canKeepValue) {
+    return undefined;
+  }
+
+  const leavingPatternSearch =
+    isIlikeOperator(condition.operator) && !isIlikeOperator(operator);
+  if (field.lookupTable && leavingPatternSearch) {
+    return undefined;
+  }
 
   if (isListOperator(operator)) {
-    defaultValue = [];
-  } else if (!isNullOperator(operator) && fieldInfo) {
-    const now = dayjs.utc();
-    switch (fieldInfo.datatype) {
-      case "INTEGER":
-      case "REAL":
-        defaultValue = 0;
-        break;
-      case "BIGINT":
-        defaultValue = "0";
-        break;
-      case "STRING":
-        defaultValue = "";
-        break;
-      case "DATE":
-        defaultValue = now.format("YYYY-MM-DD");
-        break;
-      case "TIME":
-        defaultValue = now.format("HH:mm:ss");
-        break;
-      case "DATETIME":
-        defaultValue = now.format("YYYY-MM-DDTHH:mm:ss");
-        break;
-      default:
-        defaultValue = undefined;
+    if (Array.isArray(value)) {
+      return value;
     }
+    const isNonBlankString = typeof value === "string" && value.trim() !== "";
+    if (typeof value === "number" || isNonBlankString) {
+      return [value];
+    }
+    return undefined;
   }
 
-  return defaultValue as OperatorValueMap[O];
-};
-
-interface GetMigratedConditionValueOptions<O extends Operator = Operator> {
-  fields: FeatureLayerFieldRead[];
-  currentField: FieldRef;
-  currentOperator: Operator;
-  currentValue: FilterCondition["value"];
-  nextField: FieldRef;
-  nextOperator: O;
+  return Array.isArray(value) ? value[0] : value;
 }
 
-export function getMigratedConditionValue<O extends Operator>({
-  fields,
-  currentField,
-  currentOperator,
-  currentValue,
-  nextField,
-  nextOperator,
-}: GetMigratedConditionValueOptions<O>): OperatorValueMap[O] {
-  const defaultValue = getDefaultValue(fields, nextField, nextOperator);
-  if (isNullOperator(nextOperator)) {
-    return defaultValue;
+function parseNumber(datatype: "INTEGER" | "REAL", value: string) {
+  const number = Number(value);
+  const valid =
+    datatype === "INTEGER"
+      ? Number.isSafeInteger(number)
+      : Number.isFinite(number);
+  return valid ? number : undefined;
+}
+
+export function coerceLookupValue(
+  datatype: FeatureLayerFieldDatatype,
+  value: string | number
+): string | number {
+  const expectsNumber = datatype === "INTEGER" || datatype === "REAL";
+  if (!expectsNumber || typeof value !== "string") {
+    return value;
   }
 
-  const sourceField = resolveFieldRef(fields, currentField);
-  const targetField = resolveFieldRef(fields, nextField);
-  if (!targetField) return defaultValue;
-
-  const sourceValues = getScalarValues(currentOperator, currentValue)?.filter(
-    (value) => !isListOperator(nextOperator) || hasNonEmptyStringValue(value)
-  );
-  if (!sourceValues || sourceValues.length === 0) return defaultValue;
-
-  const convertedValues = sourceValues
-    .map((v) =>
-      convertScalarValue(targetField.datatype, v, sourceField?.datatype)
-    )
-    .filter((v): v is string | number => v !== undefined);
-
-  if (convertedValues.length === 0) return defaultValue;
-
-  if (isListOperator(nextOperator)) {
-    return convertedValues as OperatorValueMap[O];
-  }
-
-  return convertedValues[0] as OperatorValueMap[O];
+  const number = parseNumber(datatype, value);
+  const preservesKey = number !== undefined && String(number) === value;
+  return preservesKey ? number : value;
 }
 
 export function coerceTagValues(
@@ -261,8 +84,15 @@ export function coerceTagValues(
   values: string[]
 ): Array<string | number> {
   if (datatype === "STRING") return values;
-
-  return values
-    .map((v) => convertScalarValue(datatype, v))
-    .filter((v): v is string | number => v !== undefined);
+  if (datatype === "BIGINT") {
+    return values
+      .filter((v) => /^[+-]?\d+$/.test(v.trim()))
+      .map((v) => BigInt(v).toString());
+  }
+  if (datatype === "INTEGER" || datatype === "REAL") {
+    return values
+      .map((v) => parseNumber(datatype, v))
+      .filter((v) => v !== undefined);
+  }
+  return [];
 }
