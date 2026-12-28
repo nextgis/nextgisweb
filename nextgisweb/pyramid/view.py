@@ -43,6 +43,7 @@ from .tomb import (
     Configurator,
     FileResponse,
     HTTPFound,
+    HTTPNoContent,
     HTTPNotFound,
     Request,
     Response,
@@ -358,7 +359,7 @@ def metrics(request: Request):
 
 
 def test_request(request: Request):
-    raise RuntimeError("!!!")
+    return HTTPNoContent()  # Just do nothing if isn't mocked
 
 
 def test_request_view(request: Request):
