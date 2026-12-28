@@ -453,6 +453,9 @@ AreaUnits = Annotated[
     TSExport("AreaUnits"),
 ]
 DegreeFormat = Annotated[Literal["dd", "ddm", "dms"], TSExport("DegreeFormat")]
+CoordinateOrder = Annotated[
+    Literal["lat_lon_xy", "lon_lat_xy", "lat_lon_yx", "lon_lat_yx"], TSExport("CoordinateOrder")
+]
 AddressGeocoder = Annotated[Literal["nominatim", "yandex"], TSExport("AddressGeocoder")]
 
 csetting("identify_radius", float, default=3)
@@ -466,6 +469,7 @@ csetting("nominatim_countrycodes", str | None, default=None)
 csetting("units_length", LengthUnits, default="m")
 csetting("units_area", AreaUnits, default="sq_m")
 csetting("degree_format", DegreeFormat, default="dd")
+csetting("coordinate_order", CoordinateOrder, default="lat_lon_xy")
 csetting("measurement_srid", int, default=4326)
 csetting("legend_symbols", str | None, default=None)
 csetting("hide_nav_menu", bool, default=False)

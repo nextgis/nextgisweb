@@ -26,6 +26,7 @@ import { LegendSymbolsSelect, msgLegendSymbolsLabel } from "../component";
 import { PanoramaSettings } from "./PanoramaSettings";
 import {
   AddressGeocoderOptions,
+  CoordinateOrderOptions,
   DegreeFormatOptions,
   UnitsAreaOptions,
   UnitsLengthOptions,
@@ -186,9 +187,20 @@ export const SettingsForm: FC<SettingsFormProps> = ({
       </Row>
 
       <Row gutter={16}>
-        <Col span={24}>
+        <Col xs={24} sm={12}>
           <Form.Item name="measurement_srid" label={gettext("Measurement SRS")}>
             <Select options={srsOptions} style={INPUT_DEFAULT_WIDTH} />
+          </Form.Item>
+        </Col>
+        <Col xs={24} sm={12}>
+          <Form.Item
+            name="coordinate_order"
+            label={gettext("Coordinate order")}
+          >
+            <Select
+              options={CoordinateOrderOptions}
+              style={INPUT_DEFAULT_WIDTH}
+            />
           </Form.Item>
         </Col>
       </Row>

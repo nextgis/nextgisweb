@@ -20,6 +20,7 @@ import PinIcon from "@nextgisweb/icon/material/pin_drop";
 import "./CoordinatesSwitcher.less";
 
 const degreeFormatSetting = webmapSettings.degree_format;
+const coordinateOrder = webmapSettings.coordinate_order;
 const measurementSridSetting = webmapSettings.measurement_srid;
 const wkt = new WKT();
 
@@ -48,12 +49,16 @@ const formatGeographicCoords = (coordinates: Coordinate) => {
       needString: true,
     });
   }
-  return `${fx}, ${fy}`;
+  return coordinateOrder.startsWith("lat_lon")
+    ? `${fy}, ${fx}`
+    : `${fx}, ${fy}`;
 };
 
 const formatNotGeographicCoords = (coordinates: Coordinate) => {
   const [x, y] = coordinates;
-  return `${Math.round(x)}, ${Math.round(y)}`;
+  const fx = Math.round(x);
+  const fy = Math.round(y);
+  return coordinateOrder.endsWith("yx") ? `${fy}, ${fx}` : `${fx}, ${fy}`;
 };
 
 type SrsInfoMap = Map<number, SRSRead>;

@@ -6,11 +6,11 @@ msgstr "Тайлы"
 msgid "Image"
 msgstr "Изображение"
 
-#: api.py:496
+#: api.py:500
 msgid "Unknown panorama provider '{}'."
 msgstr "Неизвестный провайдер панорам '{}'."
 
-#: api.py:498
+#: api.py:502
 msgid "API key for panorama provider '{}' is required."
 msgstr "Для провайдера панорам '{}' API ключ обязателен."
 
@@ -218,12 +218,12 @@ msgid "Group"
 msgstr "Группа"
 
 #: nodepkg/items-widget/ItemsWidget.tsx:60
-#: nodepkg/panel/layers/LayersDropdown.tsx:105
+#: nodepkg/panel/layers/LayersDropdown.tsx:107
 msgid "Collapse all"
 msgstr "Свернуть всё"
 
 #: nodepkg/items-widget/ItemsWidget.tsx:61
-#: nodepkg/panel/layers/LayersDropdown.tsx:111
+#: nodepkg/panel/layers/LayersDropdown.tsx:113
 msgid "Expand all"
 msgstr "Развернуть всё"
 
@@ -345,7 +345,7 @@ msgid "Measure area"
 msgstr "Измерение площади"
 
 #: nodepkg/map-component/tool/ToolPanorama/ToolPanorama.tsx:29
-#: nodepkg/map-controls/map-tools.ts:111 nodepkg/settings/SettingsForm.tsx:272
+#: nodepkg/map-controls/map-tools.ts:111 nodepkg/settings/SettingsForm.tsx:284
 msgid "Search panorama"
 msgstr "Поиск панорам"
 
@@ -430,7 +430,7 @@ msgid "Locate me"
 msgstr "Определить мое местоположение"
 
 #: nodepkg/map-controls/map-controls.ts:154
-#: nodepkg/map-controls/map-controls.ts:159 nodepkg/settings/SettingsForm.tsx:119
+#: nodepkg/map-controls/map-controls.ts:159 nodepkg/settings/SettingsForm.tsx:120
 #: option/base.py:39
 msgid "Identification"
 msgstr "Идентификация"
@@ -536,11 +536,11 @@ msgstr "Редактировать веб-карту"
 msgid "Save layers configuration"
 msgstr "Сохранить конфигурацию слоев"
 
-#: nodepkg/panel/identify/CoordinatesSwitcher.tsx:176
+#: nodepkg/panel/identify/CoordinatesSwitcher.tsx:181
 msgid "Zoom to identification point"
 msgstr "Увеличить до точки идентификации"
 
-#: nodepkg/panel/identify/CoordinatesSwitcher.tsx:187
+#: nodepkg/panel/identify/CoordinatesSwitcher.tsx:192
 msgid "Copy identification point coordinates"
 msgstr "Скопировать координаты точки идентификации"
 
@@ -604,15 +604,15 @@ msgstr "Увеличить до всех слоев"
 msgid "Hide all layers"
 msgstr "Скрыть все слои"
 
-#: nodepkg/panel/layers/LayersDropdown.tsx:117
+#: nodepkg/panel/layers/LayersDropdown.tsx:122
 msgid "Reset layers"
 msgstr "Восстановить исходное состояние"
 
-#: nodepkg/panel/layers/LayersDropdown.tsx:128
+#: nodepkg/panel/layers/LayersDropdown.tsx:133
 msgid "Add layers"
 msgstr "Добавить слои"
 
-#: nodepkg/panel/layers/LayersDropdown.tsx:134
+#: nodepkg/panel/layers/LayersDropdown.tsx:139
 #: nodepkg/panel/layers/useAddItem.tsx:114
 msgid "Add group"
 msgstr "Добавить группу"
@@ -1089,7 +1089,7 @@ msgid "Select resource"
 msgstr "Выберите ресурс"
 
 #: nodepkg/settings-widget/SettingsWidget.tsx:35
-#: nodepkg/settings/SettingsForm.tsx:190
+#: nodepkg/settings/SettingsForm.tsx:191
 msgid "Measurement SRS"
 msgstr "СК для измерений"
 
@@ -1134,7 +1134,7 @@ msgstr "Отключено"
 msgid "Settings"
 msgstr "Настройки"
 
-#: nodepkg/settings/PanoramaSettings.tsx:32 nodepkg/settings/SettingsForm.tsx:209
+#: nodepkg/settings/PanoramaSettings.tsx:32 nodepkg/settings/SettingsForm.tsx:221
 msgid "Enable"
 msgstr "Включить"
 
@@ -1142,7 +1142,7 @@ msgstr "Включить"
 msgid "API key"
 msgstr "API ключ"
 
-#: nodepkg/settings/PanoramaSettings.tsx:34 nodepkg/settings/SettingsForm.tsx:263
+#: nodepkg/settings/PanoramaSettings.tsx:34 nodepkg/settings/SettingsForm.tsx:275
 msgid "API key is required"
 msgstr "API ключ является обязательным"
 
@@ -1158,63 +1158,67 @@ msgstr "Добавьте одного или более провайдеров �
 msgid "Settings saved"
 msgstr "Настройки сохранены"
 
-#: nodepkg/settings/SettingsForm.tsx:103
+#: nodepkg/settings/SettingsForm.tsx:104
 msgid "Hide navigation menu for guest"
 msgstr "Скрывать меню навигации для гостя"
 
-#: nodepkg/settings/SettingsForm.tsx:132
+#: nodepkg/settings/SettingsForm.tsx:133
 msgid "Show feature attributes"
 msgstr "Показывать атрибуты объектов"
 
-#: nodepkg/settings/SettingsForm.tsx:146
+#: nodepkg/settings/SettingsForm.tsx:147
 msgid "Show geometry info"
 msgstr "Показывать информацию о геометрии"
 
-#: nodepkg/settings/SettingsForm.tsx:156
+#: nodepkg/settings/SettingsForm.tsx:157
 msgid "Radius, px"
 msgstr "Радиус, пикс."
 
-#: nodepkg/settings/SettingsForm.tsx:168
+#: nodepkg/settings/SettingsForm.tsx:169
 msgid "Measurement"
 msgstr "Измерения"
 
-#: nodepkg/settings/SettingsForm.tsx:172
+#: nodepkg/settings/SettingsForm.tsx:173
 msgid "Length units"
 msgstr "Единицы длины"
 
-#: nodepkg/settings/SettingsForm.tsx:177
+#: nodepkg/settings/SettingsForm.tsx:178
 msgid "Area units"
 msgstr "Единицы площади"
 
-#: nodepkg/settings/SettingsForm.tsx:182
+#: nodepkg/settings/SettingsForm.tsx:183
 msgid "Degree format"
 msgstr "Формат градусов"
 
-#: nodepkg/settings/SettingsForm.tsx:196
+#: nodepkg/settings/SettingsForm.tsx:198
+msgid "Coordinate order"
+msgstr "Порядок координат"
+
+#: nodepkg/settings/SettingsForm.tsx:208
 msgid "Address search"
 msgstr "Адресный поиск"
 
-#: nodepkg/settings/SettingsForm.tsx:223
+#: nodepkg/settings/SettingsForm.tsx:235
 msgid "Limit by web map initial extent"
 msgstr "Ограничить начальным охватом карты"
 
-#: nodepkg/settings/SettingsForm.tsx:231
+#: nodepkg/settings/SettingsForm.tsx:243
 msgid "Provider"
 msgstr "Провайдер"
 
-#: nodepkg/settings/SettingsForm.tsx:242
+#: nodepkg/settings/SettingsForm.tsx:254
 msgid "Limit search results to countries"
 msgstr "Ограничить поиск странами"
 
-#: nodepkg/settings/SettingsForm.tsx:250
+#: nodepkg/settings/SettingsForm.tsx:262
 msgid "Invalid countries. For example ru or gb,de"
 msgstr "Неверные значения. Например, ru или gb,de"
 
-#: nodepkg/settings/SettingsForm.tsx:261
+#: nodepkg/settings/SettingsForm.tsx:273
 msgid "Yandex.Maps API Geocoder Key"
 msgstr "Ключ геокодера API Яндекс.Карт"
 
-#: nodepkg/settings/SettingsForm.tsx:287
+#: nodepkg/settings/SettingsForm.tsx:299
 #: nodepkg/ui/annotation-dialog/AnnotationsModal.tsx:187
 #: nodepkg/ui/finish-editing-dialog/FinishEditingDialog.tsx:62
 msgid "Save"
@@ -1289,10 +1293,26 @@ msgid "Degrees, minutes, seconds"
 msgstr "Градусы, минуты, секунды"
 
 #: nodepkg/settings/select-options.ts:84
+msgid "Latitude, longitude / X, Y"
+msgstr "Широта, долгота / X, Y"
+
+#: nodepkg/settings/select-options.ts:88
+msgid "Longitude, latitude / X, Y"
+msgstr "Долгота, широта / X, Y"
+
+#: nodepkg/settings/select-options.ts:92
+msgid "Latitude, longitude / Y, X"
+msgstr "Широта, долгота / Y, X"
+
+#: nodepkg/settings/select-options.ts:96
+msgid "Longitude, latitude / Y, X"
+msgstr "Долгота, широта / Y, X"
+
+#: nodepkg/settings/select-options.ts:103
 msgid "Nominatim (OSM)"
 msgstr "Nominatim (OSM)"
 
-#: nodepkg/settings/select-options.ts:88
+#: nodepkg/settings/select-options.ts:107
 msgid "Yandex.Maps API Geocoder"
 msgstr "Геокодер API Яндекс.Карт"
 

@@ -79,6 +79,25 @@ export const DegreeFormatOptions: SelectProps["options"] = [
   },
 ];
 
+export const CoordinateOrderOptions: SelectProps["options"] = [
+  {
+    label: gettext("Latitude, longitude / X, Y"),
+    value: "lat_lon_xy",
+  },
+  {
+    label: gettext("Longitude, latitude / X, Y"),
+    value: "lon_lat_xy",
+  },
+  {
+    label: gettext("Latitude, longitude / Y, X"),
+    value: "lat_lon_yx",
+  },
+  {
+    label: gettext("Longitude, latitude / Y, X"),
+    value: "lon_lat_yx",
+  },
+];
+
 export const AddressGeocoderOptions: SelectProps["options"] = [
   {
     label: gettext("Nominatim (OSM)"),
