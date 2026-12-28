@@ -59,14 +59,14 @@ def cpost(request: Request, body: ResourceFavoriteCreate) -> ResourceFavoriteRef
     label = data.pop("label", None)
     del data["resource"]
 
-    kwargs = dict(
-        resource_id=body.resource.id,
-        user_id=request.user.id,
-        component=component,
-        kind=kind,
-        label=label,
-        data=data,
-    )
+    kwargs = {
+        "resource_id": body.resource.id,
+        "user_id": request.user.id,
+        "component": component,
+        "kind": kind,
+        "label": label,
+        "data": data,
+    }
 
     obj = Model.filter_by(**kwargs).first()
     if obj is None:
@@ -161,7 +161,7 @@ def idelete(request: Request, id: int) -> EmptyObject:
         DBSession.delete(obj)
 
 
-def setup_pyramid(comp: ResourceComponent, config: Configurator):
+def setup_pyramid(comp: ResourceComponent, config: Configurator) -> None:
     config.add_route(
         "resource.favorite.schema",
         "/api/component/resource/favorite/schema",
@@ -184,7 +184,7 @@ def setup_pyramid(comp: ResourceComponent, config: Configurator):
                 else Parameter(
                     "body",
                     Parameter.POSITIONAL_OR_KEYWORD,
-                    annotation=AsJSON[cpost_body],
+                    annotation=AsJSON[cpost_body],  # ty: ignore[invalid-type-form]
                 )
                 for param in cpost_sig.parameters.values()
             ]
@@ -201,7 +201,7 @@ def setup_pyramid(comp: ResourceComponent, config: Configurator):
     config.add_route(
         "resource.favorite.item",
         "/api/component/resource/favorite/{id}",
-        types=dict(id=int),
+        types={"id": int},
         put=iput,
         delete=idelete,
     )

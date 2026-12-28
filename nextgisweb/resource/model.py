@@ -1,10 +1,20 @@
-from collections.abc import Mapping
+from collections.abc import Callable, Generator, Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import datetime
 from functools import cache
 from logging import DEBUG
-from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal, NamedTuple, cast, overload
+from typing import (
+    TYPE_CHECKING,
+    Annotated,
+    Any,
+    ClassVar,
+    Literal,
+    NamedTuple,
+    Self,
+    cast,
+    overload,
+)
 
 import sqlalchemy as sa
 import sqlalchemy.orm as orm
@@ -30,7 +40,7 @@ from nextgisweb.jsrealm import TSExport, icon
 
 from . import category
 from .exception import DisplayNameNotUnique, HierarchyError
-from .interface import IResourceAdapter, interface_registry
+from .interface import IResourceAdapter, IResourceBaseMeta, interface_registry
 from .permission import Permission, Requirement, Requirements
 from .sattribute import ResourceRef, SColumn, SRelationship, SResource
 from .scope import DataScope, ResourceScope, Scope
@@ -38,32 +48,23 @@ from .serialize import CRUTypes, SAttribute, Serializer
 
 ResourceID = Annotated[int, Meta(ge=0, description="Resource ID")]
 
-ResourceCls = (
-    str
-    if TYPE_CHECKING
-    else Annotated[
+if TYPE_CHECKING:
+    ResourceCls = str
+    ResourceInterfaceIdentity = str
+    ResourceScopeIdentity = str
+else:
+    ResourceCls = Annotated[
         Gap("ResourceCls", str),
         TSExport("ResourceCls"),
     ]
-)
-
-ResourceInterfaceIdentity = (
-    str
-    if TYPE_CHECKING
-    else Annotated[
+    ResourceInterfaceIdentity = Annotated[
         Gap("ResourceInterfaceIdentity", str),
         TSExport("ResourceInterface"),
     ]
-)
-
-ResourceScopeIdentity = (
-    str
-    if TYPE_CHECKING
-    else Annotated[
+    ResourceScopeIdentity = Annotated[
         Gap("ResourceScopeIdentity", str),
         TSExport("ResourceScope"),
     ]
-)
 
 
 Base.depends_on("auth")
@@ -72,7 +73,7 @@ resource_registry = DictRegistry[type["Resource"]]()
 
 
 class ResourceMeta(orm.DeclarativeMeta):
-    def __new__(cls, name, bases, nspc):
+    def __new__(cls, name: str, bases: tuple[type, ...], nspc: dict[str, Any]) -> ResourceMeta:
         if not Base.is_abstract(nspc):
             identity = nspc["identity"]
 
@@ -147,7 +148,7 @@ class Resource(Base, metaclass=ResourceMeta):
 
     description: Mapped[str | None] = mapped_column(sa.Unicode)
 
-    __mapper_args__ = dict(polymorphic_on=cls)
+    __mapper_args__ = {"polymorphic_on": cls}
     __table_args__ = (
         sa.CheckConstraint("parent_id IS NOT NULL OR id = 0"),
         sa.UniqueConstraint(
@@ -177,7 +178,7 @@ class Resource(Base, metaclass=ResourceMeta):
         back_populates="resource",
     )
 
-    def __init_subclass__(cls, **kwargs):
+    def __init_subclass__(cls, **kwargs) -> None:
         super().__init_subclass__(**kwargs)
 
         if not cls.__dict__.get("__abstract__", False):
@@ -195,11 +196,11 @@ class Resource(Base, metaclass=ResourceMeta):
                 else:
                     logger.warning(f"No icon for {cls.__name__} ({cls.identity})")
 
-    def __str__(self):
+    def __str__(self) -> str:
         return self.display_name
 
     @classmethod
-    def id_column(cls):
+    def id_column(cls) -> sa.Column:
         """Constructs new 'id' column with a foreign key to cls.id"""
 
         return sa.Column("id", sa.ForeignKey(cls.id), primary_key=True)
@@ -214,7 +215,7 @@ class Resource(Base, metaclass=ResourceMeta):
         return True
 
     @classmethod
-    def implemented_interfaces(cls):
+    def implemented_interfaces(cls) -> list[IResourceBaseMeta]:
         """list resource interfaces implemented by class"""
         return [
             i
@@ -222,7 +223,7 @@ class Resource(Base, metaclass=ResourceMeta):
             if (i.implementedBy(cls) or IResourceAdapter((i, cls), None))
         ]
 
-    def lookup_interface(self, iface):
+    def lookup_interface(self, iface: IResourceBaseMeta) -> Resource | None:
         """Get resource interface implementation"""
         if iface.providedBy(self):
             return self
@@ -234,12 +235,12 @@ class Resource(Base, metaclass=ResourceMeta):
 
         return None
 
-    def provided_interfaces(self):
+    def provided_interfaces(self) -> list[IResourceBaseMeta]:
         """list resource interfaces provided by instance"""
         return [i for i in interface_registry if self.lookup_interface(i)]
 
     @property
-    def parents(self):
+    def parents(self) -> Iterator[Resource]:
         """list of all parents from root to current parent"""
         result = []
         current = self
@@ -384,7 +385,7 @@ class Resource(Base, metaclass=ResourceMeta):
 
     @classmethod
     @contextmanager
-    def permissions_memo(cls):
+    def permissions_memo(cls) -> Generator[None]:
         token = cls._permissions_memo.set({})
         try:
             yield
@@ -434,7 +435,7 @@ class Resource(Base, metaclass=ResourceMeta):
     # Data validation
 
     @orm.validates("parent")
-    def _validate_parent(self, key, value):
+    def _validate_parent(self, key: str, value: Resource) -> Resource:
         """Test for closed loops in hierarchy"""
 
         with DBSession.no_autoflush:
@@ -445,7 +446,7 @@ class Resource(Base, metaclass=ResourceMeta):
         return value
 
     @orm.validates("keyname")
-    def _validate_keyname(self, key, value):
+    def _validate_keyname(self, key: str, value: str) -> str:
         """Test for key uniqueness"""
 
         with DBSession.no_autoflush:
@@ -458,7 +459,7 @@ class Resource(Base, metaclass=ResourceMeta):
         return value
 
     @orm.validates("owner_user")
-    def _validate_owner_user(self, key, value):
+    def _validate_owner_user(self, key: str, value: User) -> User:
         with DBSession.no_autoflush:
             if value.system and value.keyname != "guest":
                 raise ValidationError("System user cannot be a resource owner.")
@@ -468,20 +469,20 @@ class Resource(Base, metaclass=ResourceMeta):
     # Preview
 
     @classmethod
-    def check_social_editable(cls):
+    def check_social_editable(cls) -> bool:
         """Can this resource social settings be editable?"""
         return False
 
     # Suggest display name
 
-    def suggest_display_name(self, tr):
-        def _query(*args):
+    def suggest_display_name(self, tr: Callable[[Any], str]) -> str | None:
+        def _query(*args: Any) -> orm.Query:
             q = DBSession.query(*args)
             if self.parent and self.parent.id is not None:
                 q = q.filter(Resource.parent_id == self.parent.id)
             return q
 
-        def _candidates():
+        def _candidates() -> Iterator[str]:
             if self.identity.endswith("_style"):
                 q = _query(func.count(Resource.id))
                 if q.scalar() == 0:
@@ -543,7 +544,7 @@ resource_registry.register(Resource)
 
 
 @event.listens_for(Resource, "after_delete", propagate=True)
-def resource_after_delete(mapper, connection, target):
+def resource_after_delete(mapper: orm.Mapper, connection: sa.Connection, target: Resource) -> None:
     # fmt: off
     connection.execute(text("""
         INSERT INTO core_storage_stat_delta (
@@ -562,7 +563,7 @@ def resource_after_delete(mapper, connection, target):
         ) t
         WHERE resource_id = :resource_id
         GROUP BY component, kind_of_data
-    """), dict(timestamp=utcnow_naive(), resource_id=target.id))
+    """), {"timestamp": utcnow_naive(), "resource_id": target.id})
     # fmt: on
 
 
@@ -662,7 +663,7 @@ class ParentAttr(SResource["ResourceSerializer"]):
     def writeperm(self, srlzr: "ResourceSerializer") -> bool:
         return True
 
-    def set(self, srlzr: "ResourceSerializer", value, *, create: bool) -> None:
+    def set(self, srlzr: "ResourceSerializer", value: ResourceRef, *, create: bool) -> None:
         old_parent = srlzr.obj.parent
         super().set(srlzr, value, create=create)
         new_parent = srlzr.obj.parent
@@ -728,7 +729,7 @@ class ACLRule(Struct, kw_only=True):
     propagate: bool
 
     @classmethod
-    def from_model(cls, obj: ResourceACLRule):
+    def from_model(cls, obj: ResourceACLRule) -> Self:
         return cls(
             action=cast(Any, obj.action),
             principal=PrincipalRef(id=obj.principal_id),
@@ -824,7 +825,7 @@ class ResourceSerializer(Serializer[Resource], resource=Resource):
     interfaces = InterfacesAttr(read=ResourceScope.read, write=None)
     scopes = ScopesAttr(read=ResourceScope.read, write=None)
 
-    def deserialize(self, *args, **kwargs):
+    def deserialize(self, *args: Any, **kwargs) -> None:
         from .component import ResourceComponent
         # As the test for uniqueness within group is dependent on two attributes
         # (parent, display_name), it is possible to correctly check its
@@ -853,7 +854,7 @@ class ResourceSerializer(Serializer[Resource], resource=Resource):
 
 
 @Principal.on_find_references.handler
-def _on_find_references(event):
+def _on_find_references(event: Principal.on_find_references) -> None:
     principal = event.principal
     data = event.data
 
@@ -874,6 +875,6 @@ class ResourceGroup(Resource):
     cls_order = 0
 
     @classmethod
-    def check_parent(cls, parent):
+    def check_parent(cls, parent: Resource | None) -> bool:
         # Group can be either root or subgroup in other group
         return (parent is None) or isinstance(parent, ResourceGroup)

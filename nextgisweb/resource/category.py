@@ -10,14 +10,13 @@ from nextgisweb.lib.registry import DictRegistry, dict_registry
 
 from nextgisweb.jsrealm import TSExport
 
-ResourceCategoryIdentity = (
-    str
-    if TYPE_CHECKING
-    else Annotated[
+if TYPE_CHECKING:
+    ResourceCategoryIdentity = str
+else:
+    ResourceCategoryIdentity = Annotated[
         Gap("ResourceCategoryIdentity", str),
         TSExport("ResourceCategoryIdentity"),
     ]
-)
 
 
 @dict_registry
@@ -28,7 +27,7 @@ class ResourceCategory:
     label: ClassVar[TrStr]
     order: ClassVar[int]
 
-    def __init_subclass__(cls):
+    def __init_subclass__(cls) -> None:
         if getattr(cls, "identity", None) is None:
             name = cls.__name__
             assert name.endswith("Category")

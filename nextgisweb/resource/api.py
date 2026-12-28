@@ -1,5 +1,5 @@
-from collections.abc import Mapping
-from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal, cast
+from collections.abc import Generator, Mapping
+from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal, Self, cast
 
 import sqlalchemy as sa
 import sqlalchemy.event as sa_event
@@ -19,7 +19,7 @@ from nextgisweb.env import COMP_ID, DBSession, gettext, gettextf, inject
 from nextgisweb.lib.apitype import AnyOf, EmptyObject, Query, StatusCode, annotate
 from nextgisweb.lib.msext import DEPRECATED
 
-from nextgisweb.auth import User
+from nextgisweb.auth import Group, User
 from nextgisweb.auth.api import UserID
 from nextgisweb.core.component import CoreComponent
 from nextgisweb.core.exception import InsufficientPermissions, UserException, ValidationError
@@ -140,12 +140,17 @@ def blueprint(request: Request) -> Blueprint:
 
 
 composite = CompositeSerializer.types()
-CompositeCreate = Struct if TYPE_CHECKING else composite.create
-CompositeRead = Struct if TYPE_CHECKING else composite.read
-CompositeUpdate = Struct if TYPE_CHECKING else composite.update
+if TYPE_CHECKING:
+    CompositeCreate = Struct
+    CompositeRead = Struct
+    CompositeUpdate = Struct
+else:
+    CompositeCreate = composite.create
+    CompositeRead = composite.read
+    CompositeUpdate = composite.update
 
 
-def item_get(context, request: Request) -> CompositeRead:
+def item_get(context: Resource, request: Request) -> CompositeRead:
     """Read resource
 
     :returns: Resource details"""
@@ -155,7 +160,7 @@ def item_get(context, request: Request) -> CompositeRead:
     return serializer.serialize(context, CompositeRead)
 
 
-def item_put(context, request: Request, body: CompositeUpdate) -> EmptyObject:
+def item_put(context: Resource, request: Request, body: CompositeUpdate) -> EmptyObject:
     """Update resource
 
     :returns: Updated resource details"""
@@ -168,12 +173,12 @@ def item_put(context, request: Request, body: CompositeUpdate) -> EmptyObject:
     zope.event.notify(AfterResourcePut(context, request))
 
 
-def item_delete(context, request: Request) -> EmptyObject:
+def item_delete(context: Resource, request: Request) -> EmptyObject:
     """Delete resource
 
     :returns: Resource deleted successfully"""
 
-    def delete(obj):
+    def delete(obj: Resource) -> None:
         request.resource_permission(ResourceScope.delete, obj)
         request.resource_permission(ResourceScope.manage_children, obj)
 
@@ -198,11 +203,11 @@ def item_delete(context, request: Request) -> EmptyObject:
 @inject()
 def _check_relations(
     session: orm.Session,
-    flush_context,
-    instances,
+    flush_context: orm.UOWTransaction,
+    instances: Any,
     *,
     comp: ResourceComponent = inject.arg(),
-):
+) -> None:
     for obj in session.deleted:
         if isinstance(obj, Resource):
             for rcls, key in comp._relinfo.get(cls := obj.__class__, []):
@@ -210,7 +215,7 @@ def _check_relations(
                 if robj and robj not in session.deleted:
                     raise ValidationError(
                         gettextf("Resource #{} is referenced with other resources.")(obj.id),
-                        data=dict(references_data=(cls.identity, obj.id, rcls.identity, robj.id)),
+                        data={"references_data": (cls.identity, obj.id, rcls.identity, robj.id)},
                     )
 
 
@@ -230,7 +235,7 @@ def collection_get(
     )
 
     serializer = CompositeSerializer(user=request.user)
-    result = list()
+    result = []
     for resource in query:
         if resource.has_permission(ResourceScope.read, request.user):
             result.append(serializer.serialize(resource, CompositeRead))
@@ -284,7 +289,7 @@ class ResourceDeleteSummary(Struct, kw_only=True):
     resources: Annotated[dict[ResourceCls, int], Meta(description="Number of resources by class")]
 
     @classmethod
-    def from_resources(cls, resources):
+    def from_resources(cls, resources: dict[str, int]) -> Self:
         return cls(
             count=sum(resources.values()),
             resources=resources,
@@ -302,25 +307,27 @@ class ResourceDeleteGetResponse(Struct, kw_only=True):
     ]
 
 
-def _delete_multiple(request: Request, resource_ids, partial, *, dry_run):
-    affected = dict()
-    unaffected = dict()
-    deleted = list()
+def _delete_multiple(
+    request: Request, resource_ids: list[int], partial: bool, *, dry_run: bool
+) -> tuple[dict[str, int], dict[str, int], list[int]]:
+    affected = {}
+    unaffected = {}
+    deleted = []
 
-    def _acc(d, cls, v=1):
+    def _acc(d: dict[str, int], cls: str, v: int = 1) -> None:
         if cls not in d:
             d[cls] = v
         else:
             d[cls] += v
 
-    def delete(resource):
+    def delete(resource: Resource) -> tuple[dict[str, int], list[int]]:
         if resource.id == 0:
             raise ResourceRootDeleteError
 
-        _affected = dict()
-        _deleted = list()
+        _affected = {}
+        _deleted = []
 
-        def _delete(resource):
+        def _delete(resource: Resource) -> None:
             request.resource_permission(ResourceScope.delete, resource)
             request.resource_permission(ResourceScope.manage_children, resource)
 
@@ -399,13 +406,13 @@ def delete_post(
 
 
 if TYPE_CHECKING:
-    scope_permissions_struct: Mapping[str, Any] = dict()
+    scope_permissions_struct: Mapping[str, Any] = {}
 
     class EffectivePermissions(Struct, kw_only=True):
         pass
 
 else:
-    scope_permissions_struct = dict()
+    scope_permissions_struct = {}
     for sid, scope in Scope.registry.items():
         struct = defstruct(
             f"{scope.__name__}Permissions",
@@ -475,7 +482,7 @@ def permission_explain(
         request.resource_permission(ResourceScope.change_permissions)
 
     if scope is not None or permission is not None:
-        permissions = list()
+        permissions = []
         for perm in resource.class_permissions():
             if scope is None or perm.scope.identity == scope:
                 if permission is None or perm.name == permission:
@@ -492,30 +499,32 @@ def permission_explain(
         explain=True,
     )
 
-    def _jsonify_principal(principal):
-        result = dict(id=principal.id)
+    def _jsonify_principal(principal: User | Group) -> dict:
+        result = {"id": principal.id}
         result["cls"] = {"U": "user", "G": "group"}[principal.cls]
         if principal.system:
             result["keyname"] = principal.keyname
         return result
 
-    def _explain_jsonify(value: PermissionResolver | None):
+    def _explain_jsonify(
+        value: PermissionResolver | None,
+    ) -> dict[str, dict[str, dict[str, list[dict[str, Any]]]]] | None:
         if value is None:
             return None
 
         if (explanation := value._explanation) is None:
             return None
 
-        result = dict()
+        result = {}
         for scope_identity, scope in value.resource.scope.items():
             n_scope = result.get(scope_identity)
             for perm in scope.permissions:
                 if perm in value._result:
                     if n_scope is None:
-                        n_scope = result[scope_identity] = dict()
-                    n_perm = n_scope[perm.name] = dict()
+                        n_scope = result[scope_identity] = {}
+                    n_perm = n_scope[perm.name] = {}
                     n_perm["result"] = value._result[perm]
-                    n_explain = n_perm["explain"] = list()
+                    n_explain = n_perm["explain"] = []
                     for item in explanation[perm]:
                         n_item: dict = {"result": item.result}
                         n_explain.append(n_item)
@@ -574,7 +583,7 @@ class SearchRootParams(Struct, kw_only=True):
         DEPRECATED,
     ] = UNSET
 
-    def query(self):
+    def query(self) -> sa.Select:
         if (root := self.root) is UNSET:
             root = self.parent_id__recursive
 
@@ -760,7 +769,7 @@ class SearchAttrParams(Struct, kw_only=True):
         "in": lambda a, b: in_op(a, tuple(b)),
     }
 
-    def filters(self):
+    def filters(self) -> Generator[sa.ColumnElement]:
         ats = self.ats
         ops = self.ops
         for k, v in to_builtins(self).items():
@@ -778,7 +787,7 @@ class SearchResmetaParams(Struct, kw_only=True):
             "If `true`, only resources that include the specified metadata key "
             "will be returned. If `false`, only resources that do not contain "
             "the key will be returned.",
-            examples=[dict()],  # Just to stop Swagger UI make crazy defaults
+            examples=[{}],  # Just to stop Swagger UI make crazy defaults
         ),
     ] = field(name="resmeta__has")
 
@@ -788,7 +797,7 @@ class SearchResmetaParams(Struct, kw_only=True):
             description="Filter by metadata values\n\n"
             'Values should be JSON-encoded, e.g., `"foo"` for a string '
             "match, `42` for a number match, and `true` for a boolean match.",
-            examples=[dict()],  # Just to stop Swagger UI make crazy defaults
+            examples=[{}],  # Just to stop Swagger UI make crazy defaults
         ),
     ] = field(name="resmeta__json")
 
@@ -796,7 +805,7 @@ class SearchResmetaParams(Struct, kw_only=True):
         dict[str, str],
         Meta(
             description="Filter by metadata value pattern with case sensitivity",
-            examples=[dict()],  # Just to stop Swagger UI make crazy defaults
+            examples=[{}],  # Just to stop Swagger UI make crazy defaults
         ),
     ] = field(name="resmeta__like")
 
@@ -804,17 +813,17 @@ class SearchResmetaParams(Struct, kw_only=True):
         dict[str, str],
         Meta(
             description="Filter by metadata value pattern without case sensitivity",
-            examples=[dict()],  # Just to stop Swagger UI make crazy defaults
+            examples=[{}],  # Just to stop Swagger UI make crazy defaults
         ),
     ] = field(name="resmeta__ilike")
 
     vdecoder: ClassVar = Decoder(str | int | float | bool)
 
-    def filters(self, id):
+    def filters(self, res_id: orm.InstrumentedAttribute) -> Generator[sa.ColumnElement]:
         from nextgisweb.resmeta.model import ResourceMetadataItem as RMI
 
-        def _cond(k, *where):
-            return exists().where(id == RMI.resource_id, RMI.key == k, *where)
+        def _cond(k: str, *where: sa.ColumnElement) -> sa.Exists:
+            return exists().where(res_id == RMI.resource_id, RMI.key == k, *where)
 
         for k, v in self.has.items():
             cond = _cond(k)
@@ -876,7 +885,7 @@ SearchResponseType = AnyOf[
 ]
 
 
-def _search_order(order: list[str]):
+def _search_order(order: list[str]) -> tuple[list[str], list[sa.UnaryExpression], bool]:
     supported = {
         "name": Resource.display_name,
         "type": Resource.cls,
@@ -1017,7 +1026,7 @@ class ResourceVolume(Struct, kw_only=True):
 
 
 def resource_volume(
-    resource,
+    resource: Resource,
     request: Request,
     *,
     recursive: Annotated[bool, Meta(description="Include children resources")] = True,
@@ -1027,7 +1036,7 @@ def resource_volume(
     :returns: Resource data volume in bytes"""
     require_storage_enabled()
 
-    def _traverse(res):
+    def _traverse(res: Resource) -> Generator[int]:
         request.resource_permission(ResourceScope.read, res)
         yield res.id
         if recursive:
@@ -1043,8 +1052,8 @@ def resource_volume(
     if ids is None:
         volume = 0
     else:
-        res = CoreComponent.current().query_storage(dict(resource_id=lambda col: col.in_(ids)))
-        volume = res.get("", dict()).get("data_volume", 0)
+        res = CoreComponent.current().query_storage({"resource_id": lambda col: col.in_(ids)})
+        volume = res.get("", {}).get("data_volume", 0)
         volume = volume if volume is not None else 0
 
     return ResourceVolume(volume=volume)
@@ -1183,7 +1192,7 @@ def cs_resource_export(comp: ResourceComponent, request: Request) -> ResourceExp
     return csetting.registry[COMP_ID]["resource_export"].getter()
 
 
-def setup_pyramid(comp: ResourceComponent, config: Configurator):
+def setup_pyramid(comp: ResourceComponent, config: Configurator) -> None:
     config.add_route(
         "resource.blueprint",
         "/api/component/resource/blueprint",

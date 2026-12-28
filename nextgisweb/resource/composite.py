@@ -10,7 +10,7 @@ from .serialize import CRUTypes, Serializer
 
 
 class CompositeSerializer:
-    def __init__(self, *, keys: tuple[str, ...] | None = None, user: User):
+    def __init__(self, *, keys: tuple[str, ...] | None = None, user: User) -> None:
         self.user = user
         self.members: tuple[tuple[str, type[Serializer]], ...] = tuple(
             (identity, srlzrcls)
@@ -19,7 +19,7 @@ class CompositeSerializer:
         )
 
     def serialize(self, obj: Resource, cls: type[Struct]) -> Struct:
-        result = dict()
+        result = {}
         for identity, srlzrcls in self.members:
             if srlzrcls.is_applicable(obj):
                 srlzr = srlzrcls(obj, user=self.user, data=None)
@@ -27,14 +27,14 @@ class CompositeSerializer:
                 result[identity] = srlzr.data
         return cls(**result)
 
-    def deserialize(self, obj: Resource, value: Struct):
+    def deserialize(self, obj: Resource, value: Struct) -> None:
         for identity, srlzrcls in self.members:
             if srlzrcls.is_applicable(obj):
                 sdata = getattr(value, identity)
                 if sdata is UNSET or sdata is None:
                     if not (obj.id is None and srlzrcls.create):
                         continue
-                    sdata = convert(dict(), srlzrcls.types().create)
+                    sdata = convert({}, srlzrcls.types().create)
 
                 srlzr = srlzrcls(obj, user=self.user, data=sdata)
                 try:
@@ -45,7 +45,7 @@ class CompositeSerializer:
 
     @classmethod
     def types(cls) -> CRUTypes:
-        create, read, update = list(), list(), list()
+        create, read, update = [], [], []
         for k, v in Serializer.registry.items():
             t = v.types()
             if v.identity == "resource":

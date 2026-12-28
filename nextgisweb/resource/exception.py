@@ -12,14 +12,15 @@ class ResourceNotFound(UserException):
     )
     http_status_code = 404
 
-    def __init__(self, resource_id):
+    def __init__(self, resource_id: int) -> None:
         super().__init__(
-            message=self.__class__.message % resource_id, data=dict(resource_id=resource_id)
+            message=self.__class__.message % resource_id,  # ty: ignore[unsupported-operator]
+            data={"resource_id": resource_id},
         )
 
 
 class AttributeUpdateForbidden(InsufficientPermissions):
-    def __init__(self, attr):
+    def __init__(self, attr) -> None:  # noqa: ANN001
         super().__init__()
         write = attr.write
         attribute = f"{attr.srlzrcls.identity}.{attr.attrname}"
@@ -49,9 +50,10 @@ class DisplayNameNotUnique(ValidationError):
         "name. Give the resource a different display name or rename existing."
     )
 
-    def __init__(self, resource_id):
+    def __init__(self, resource_id: int) -> None:
         super().__init__(
-            message=self.__class__.message % resource_id, data=dict(resource_id=resource_id)
+            message=self.__class__.message % resource_id,  # ty: ignore[unsupported-operator]
+            data={"resource_id": resource_id},
         )
 
 
@@ -66,9 +68,10 @@ class ResourceRootDeleteError(HierarchyError):
 class ResourceDisabled(ValidationError):
     message = gettext("Resource class '%s' disabled.")
 
-    def __init__(self, resource_cls):
+    def __init__(self, resource_cls: str) -> None:
         super().__init__(
-            message=self.__class__.message % resource_cls, data=dict(resource_cls=resource_cls)
+            message=self.__class__.message % resource_cls,  # ty: ignore[unsupported-operator]
+            data={"resource_cls": resource_cls},
         )
 
 
@@ -76,7 +79,7 @@ class QuotaExceeded(UserException):
     title = gettext("Quota exceeded")
     http_status_code = 402
 
-    def __init__(self, *, cls, required, limit, count):
+    def __init__(self, *, cls, required: int, limit: int, count: int) -> None:  # noqa: ANN001
         available = max(limit - count, 0)
         if required < 2:
             msg = gettext("Maximum number of resources exceeded. The limit is %s.") % limit
@@ -89,9 +92,9 @@ class QuotaExceeded(UserException):
 
         super().__init__(
             message=msg,
-            data=dict(
-                cls=cls.identity if cls else None,
-                required=required,
-                available=available,
-            ),
+            data={
+                "cls": cls.identity if cls else None,
+                "required": required,
+                "available": available,
+            },
         )

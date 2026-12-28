@@ -67,7 +67,7 @@ class Serializer[R: model.Resource]:
     def __init__(self, obj: R, user: User, data: Any = None) -> None:
         self.obj = obj
         self.user = user
-        self.data = dict() if data is None else data
+        self.data = {} if data is None else data
 
     @classmethod
     def is_applicable(cls, obj: model.Resource) -> bool:
@@ -98,7 +98,7 @@ class Serializer[R: model.Resource]:
         if base.endswith("Serializer"):
             base = base[: -len("Serializer")]
 
-        fcreate, fread, fupdate = list(), list(), list()
+        fcreate, fread, fupdate = [], [], []
         for pn, pv in cls.proptab:
             pt = pv.types
             if pv.write is not None:
@@ -126,7 +126,7 @@ class Serializer[R: model.Resource]:
                 if pt.update != UnsetType:
                     fupdate.append((pn, pt.update | UnsetType, UNSET))
 
-        skwa: Any = dict(kw_only=True, module=cls.__module__)
+        skwa: Any = {"kw_only": True, "module": cls.__module__}
         return CRUTypes(
             defstruct(f"{base}Create", fcreate, **skwa),
             defstruct(f"{base}Read", fread, **skwa),

@@ -1,4 +1,5 @@
 from collections import defaultdict
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Annotated, Any, cast
 
 import sqlalchemy as sa
@@ -22,19 +23,19 @@ from .resource import ResourcePermissionGap
 
 
 class ResourceAttrRequestContext(Struct, kw_only=True):
-    request: Any
+    request: Request
 
     @property
     def user(self) -> User:
         return self.request.user
 
     @property
-    def translate(self):
+    def translate(self) -> Callable[[Any], str]:
         return self.request.translate
 
 
 class ResourceAttrResourcesSearch(Struct, kw_only=True, tag="search"):
-    def query(self):
+    def query(self) -> sa.Select:
         root = cast(SearchRootParams, self._part(SearchRootParams))
         attr = cast(SearchAttrParams, self._part(SearchAttrParams))
         return root.query().where(*attr.filters())
@@ -44,8 +45,8 @@ class ResourceAttrResourcesSearch(Struct, kw_only=True, tag="search"):
         return st(**kwargs)
 
     @classmethod
-    def _with_fields(cls):
-        fields = list()
+    def _with_fields(cls) -> type[Struct]:
+        fields = []
         for s in (SearchRootParams, SearchAttrParams):
             annotations = get_annotations(s, eval_str=True)
             for f in s.__struct_fields__:
@@ -147,14 +148,14 @@ def attr(request: Request, *, body: ResourceAttrRequest) -> ResourceAttrResponse
     return ResourceAttrResponse(items=result)
 
 
-def setup_pyramid(comp: ResourceComponent, config: Configurator):
+def setup_pyramid(comp: ResourceComponent, config: Configurator) -> None:
     from nextgisweb.pyramid import PyramidComponent
 
     register_sattributess()
 
     fillgap(ResourceAttrRequestAttrGap, ResourceAttr.argument_type())
 
-    permissions = list()
+    permissions = []
     for scope_cls in Scope.registry.values():
         for perm in scope_cls.permissions:
             permissions.append(f"{scope_cls.identity}.{perm.name}")

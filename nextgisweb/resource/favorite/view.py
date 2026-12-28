@@ -20,11 +20,11 @@ def template_include(comp: ResourceComponent) -> Iterable[str]:
 
 
 @react_renderer("@nextgisweb/resource/favorite/FavoritePage")
-def page(request: Request):
-    return dict(title=gettext("Favorites"))
+def page(request: Request) -> dict:
+    return {"title": gettext("Favorites")}
 
 
-def config_value(request: Request):
+def config_value(request: Request) -> dict | None:
     if (
         (matched_route := request.matched_route) is None
         or (route := matched_route.name) is None
@@ -49,14 +49,14 @@ def config_value(request: Request):
         )
     ).scalar()
 
-    return dict(
-        identity=v.identity,
-        resource=dict(id=context.id),
-        current=current,
-    )
+    return {
+        "identity": v.identity,
+        "resource": {"id": context.id},
+        "current": current,
+    }
 
 
-def setup_pyramid(comp: ResourceComponent, config: Configurator):
+def setup_pyramid(comp: ResourceComponent, config: Configurator) -> None:
     config.add_route(
         "resource.favorite.page",
         "/resource/favorite/",

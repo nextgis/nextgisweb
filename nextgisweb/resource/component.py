@@ -1,10 +1,12 @@
 import re
+from collections.abc import Mapping
+from typing import Any
 
 import sqlalchemy as sa
 from sqlalchemy.exc import NoResultFound
 from sqlalchemy.orm import RelationshipDirection
 
-from nextgisweb.env import Component, DBSession, gettext, require
+from nextgisweb.env import Component, DBSession, Env, gettext, require
 from nextgisweb.lib.apitype import fillgap, make_literal
 from nextgisweb.lib.config import Option
 from nextgisweb.lib.logging import logger
@@ -29,7 +31,7 @@ from .sattribute import _mapper
 
 
 class ResourceComponent(Component):
-    def __init__(self, env, settings):
+    def __init__(self, env: Env, settings: Mapping[str, Any]) -> None:
         super().__init__(env, settings)
 
         fillgap(
@@ -52,7 +54,7 @@ class ResourceComponent(Component):
             make_literal(ResourceCategory.registry.keys()),
         )
 
-    def initialize(self):
+    def initialize(self) -> None:
         super().initialize()
         self.disabled_resource_cls = self._parse_disabled_resource_cls()
         self.quota_limit = self.options["quota.limit"]
@@ -74,7 +76,7 @@ class ResourceComponent(Component):
                         self._relinfo[rcls] = []
                     self._relinfo[rcls].append((cls, rel.key))
 
-    def _parse_disabled_resource_cls(self):
+    def _parse_disabled_resource_cls(self) -> list[str]:
         disabled = []
         for cls in self.options["disabled_cls"]:
             try:
@@ -91,8 +93,8 @@ class ResourceComponent(Component):
 
         return disabled
 
-    def _parse_quota_resource_by_cls(self):
-        quota_resource_by_cls = dict()
+    def _parse_quota_resource_by_cls(self) -> dict[str, int]:
+        quota_resource_by_cls = {}
 
         ovalue = self.options.get("quota.resource_by_cls", None)
         if ovalue is None:
@@ -106,7 +108,7 @@ class ResourceComponent(Component):
 
         return quota_resource_by_cls
 
-    def quota_check(self, data):
+    def quota_check(self, data: dict[str, int]) -> None:
         required_total = 0
 
         for cls, required in data.items():
@@ -150,7 +152,7 @@ class ResourceComponent(Component):
                 )
 
     @require("auth")
-    def initialize_db(self):
+    def initialize_db(self) -> None:
         core = self.env.component(CoreComponent)
 
         try:
@@ -191,7 +193,7 @@ class ResourceComponent(Component):
 
             home.parent_group(True)
 
-    def setup_pyramid(self, config):
+    def setup_pyramid(self, config) -> None:  # noqa: ANN001
         from . import api, view
 
         view.setup_pyramid(self, config)

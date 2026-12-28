@@ -11,7 +11,7 @@ from .component import ResourceComponent
 from .model import ResourceACLRule, ResourceGroup
 
 
-def parent_group(create=False) -> ResourceGroup | None:
+def parent_group(create: bool = False) -> ResourceGroup | None:
     comp = ResourceComponent.current()
     res = ResourceGroup.filter_by(keyname=comp.options["home.keyname"]).first()
 
@@ -38,7 +38,7 @@ def parent_group(create=False) -> ResourceGroup | None:
     return res
 
 
-def user_group(user, create=False) -> ResourceGroup | None:
+def user_group(user: User, create: bool = False) -> ResourceGroup | None:
     if (parent := parent_group()) is None:
         return None
 
@@ -91,7 +91,7 @@ def user_group(user, create=False) -> ResourceGroup | None:
     return res
 
 
-def on_user_login(event: OnUserLogin):
+def on_user_login(event: OnUserLogin) -> None:
     if not ResourceComponent.current().options["home.enabled"]:
         return
 

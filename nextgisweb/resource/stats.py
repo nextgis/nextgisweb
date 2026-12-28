@@ -13,7 +13,7 @@ def stats(comp: ResourceComponent) -> dict:
     query = DBSession.query(Resource.cls, sa.func.count(Resource.id)).group_by(Resource.cls)
 
     total = 0
-    by_cls = dict()
+    by_cls = {}
     for cls, count in query.all():
         by_cls[cls] = count
         total += count
@@ -21,4 +21,4 @@ def stats(comp: ResourceComponent) -> dict:
     query = DBSession.query(sa.func.max(Resource.creation_date))
     cdate = query.scalar()
 
-    return dict(resource_count=dict(total=total, cls=by_cls), last_creation_date=cdate)
+    return {"resource_count": {"total": total, "cls": by_cls}, "last_creation_date": cdate}

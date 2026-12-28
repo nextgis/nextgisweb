@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from typing import Annotated
+from typing import Annotated, Any
 
 import zope.event
 import zope.event.classhandler
@@ -15,7 +15,9 @@ from nextgisweb.gui import react_renderer
 from nextgisweb.jsrealm import jsentry
 from nextgisweb.pyramid import JSONType, PyramidComponent
 from nextgisweb.pyramid.breadcrumb import Breadcrumb
-from nextgisweb.pyramid.tomb import Configurator, HTTPFound, Request
+from nextgisweb.pyramid.tomb import Configurator, HTTPFound, Request, Response
+from nextgisweb.pyramid.tomb.config import ConfiguratorRouteHelper
+from nextgisweb.resource import Permission
 
 from .component import ResourceComponent
 from .exception import ResourceNotFound
@@ -30,7 +32,9 @@ RESOURCE_FILTER_JSENTRY = jsentry("@nextgisweb/resource/resources-filter")
 
 
 class ResourceFactory:
-    def __init__(self, *, key="id", context=None):
+    def __init__(
+        self, *, key: str = "id", context: type[Resource] | type[IResourceBase] | None = None
+    ) -> None:
         self.key = key
         self.context = context
 
@@ -68,7 +72,7 @@ class ResourceFactory:
         return obj
 
     @property
-    def annotations(self):
+    def annotations(self) -> dict:
         if context := self.context:
             if issubclass(context, Resource):
                 description = f"{context.cls_display_name} resource ID"
@@ -86,7 +90,7 @@ resource_factory = ResourceFactory()
 
 
 @Breadcrumb.register
-def resource_breadcrumb(obj, request: Request):
+def resource_breadcrumb(obj: Any, request: Request) -> tuple[Breadcrumb, Any] | None:
     if isinstance(obj, Resource):
         return (
             Breadcrumb(
@@ -99,11 +103,12 @@ def resource_breadcrumb(obj, request: Request):
 
 
 @react_renderer("@nextgisweb/resource/page/show")
-def show(context: Resource, request: Request):
+def show(context: Resource, request: Request) -> dict:
     request.resource_permission(ResourceScope.read)
 
     sections = []
     for section in resource_sections:
+        assert section.callback is not None
         if not (ctx := section.callback(context, request=request)):
             continue
         if not isinstance(ctx, dict):
@@ -111,53 +116,53 @@ def show(context: Resource, request: Request):
         sections.append({"module": section.jsentry, "props": ctx})
 
     props = {"resourceId": context.id, "sectionsConfig": sections}
-    return dict(
-        props=props,
-        obj=context,
-    )
+    return {
+        "props": props,
+        "obj": context,
+    }
 
 
-def root(request: Request):
+def root(request: Request) -> Response:
     return HTTPFound(request.route_url("resource.show", id=0))
 
 
 @react_renderer("@nextgisweb/resource/page/search")
-def search_page(request: Request):
-    return dict(
-        title=gettext("Resource search"),
-        hide_resource_filter=True,
-        maxwidth=True,
-        maxheight=True,
-    )
+def search_page(request: Request) -> dict:
+    return {
+        "title": gettext("Resource search"),
+        "hide_resource_filter": True,
+        "maxwidth": True,
+        "maxheight": True,
+    }
 
 
 @react_renderer("@nextgisweb/resource/json-view")
-def json_view(context: Resource, request: Request):
+def json_view(context: Resource, request: Request) -> dict:
     request.resource_permission(ResourceScope.read)
-    return dict(
-        props=dict(id=context.id),
-        title=gettext("JSON view"),
-        obj=context,
-        maxheight=True,
-    )
+    return {
+        "props": {"id": context.id},
+        "title": gettext("JSON view"),
+        "obj": context,
+        "maxheight": True,
+    }
 
 
 @react_renderer("@nextgisweb/resource/effective-permissions")
-def effective_permisssions(context: Resource, request: Request):
+def effective_permisssions(context: Resource, request: Request) -> dict:
     request.resource_permission(ResourceScope.read)
-    return dict(
-        props=dict(resourceId=context.id),
-        title=gettext("User permissions"),
-        obj=context,
-    )
+    return {
+        "props": {"resourceId": context.id},
+        "title": gettext("User permissions"),
+        "obj": context,
+    }
 
 
 # TODO: Move to API
 def schema(request: Request) -> JSONType:
     tr = request.translate
 
-    return dict(
-        resources={
+    return {
+        "resources": {
             identity: {
                 "identity": identity,
                 "label": tr(cls.cls_display_name),
@@ -165,7 +170,7 @@ def schema(request: Request) -> JSONType:
             }
             for identity, cls in resource_registry.items()
         },
-        scopes={
+        "scopes": {
             identity: {
                 "identity": identity,
                 "permissions": {p.name: {"label": tr(p.label)} for p in scp.permissions},
@@ -173,7 +178,7 @@ def schema(request: Request) -> JSONType:
             }
             for identity, scp in Scope.registry.items()
         },
-    )
+    }
 
 
 @dataclass
@@ -183,52 +188,52 @@ class OnResourceCreateView:
 
 
 @react_renderer("@nextgisweb/resource/composite")
-def create(context: Resource, request: Request, *, cls: str):
+def create(context: Resource, request: Request, *, cls: str) -> dict:
     request.resource_permission(ResourceScope.manage_children)
 
     zope.event.notify(OnResourceCreateView(cls=cls, parent=context))
-    setup = dict(operation="create", cls=cls, parent=context.id)
-    return dict(
-        props=dict(setup=setup),
-        obj=context,
-        title=gettext("Create resource"),
-        maxheight=True,
-    )
+    setup = {"operation": "create", "cls": cls, "parent": context.id}
+    return {
+        "props": {"setup": setup},
+        "obj": context,
+        "title": gettext("Create resource"),
+        "maxheight": True,
+    }
 
 
 @react_renderer("@nextgisweb/resource/composite")
-def update(context: Resource, request: Request):
+def update(context: Resource, request: Request) -> dict:
     request.resource_permission(ResourceScope.update)
-    setup = dict(operation="update", id=context.id)
-    return dict(
-        props=dict(setup=setup),
-        obj=context,
-        title=gettext("Update resource"),
-        maxheight=True,
-    )
+    setup = {"operation": "update", "id": context.id}
+    return {
+        "props": {"setup": setup},
+        "obj": context,
+        "title": gettext("Update resource"),
+        "maxheight": True,
+    }
 
 
 @react_renderer("@nextgisweb/resource/delete-page")
-def delete(context: Resource, request: Request):
+def delete(context: Resource, request: Request) -> dict:
     request.resource_permission(ResourceScope.read)
-    props: dict[str, object] = dict(resources=[context.id])
+    props: dict[str, object] = {"resources": [context.id]}
     if (parent := context.parent) is not None:
         props["navigateToId"] = parent.id
-    return dict(
+    return {
         # Delete page is universal for multiple resources deletion which is why resources is an array
-        props=props,
-        title=gettext("Delete resource"),
-        obj=context,
-        maxheight=True,
-    )
+        "props": props,
+        "title": gettext("Delete resource"),
+        "obj": context,
+        "maxheight": True,
+    }
 
 
 @react_renderer("@nextgisweb/resource/export-settings")
-def resource_export(request: Request):
+def resource_export(request: Request) -> dict:
     request.require_administrator()
-    return dict(
-        title=gettext("Resource export"),
-    )
+    return {
+        "title": gettext("Resource export"),
+    }
 
 
 # Sections
@@ -237,43 +242,45 @@ resource_sections = PageSections("resource_section")
 
 
 @resource_sections("@nextgisweb/resource/resource-section/main", order=-100)
-def resource_section_main(obj, **kwargs):
+def resource_section_main(obj: Resource, **kwargs) -> dict:
     return {"resourceId": obj.id}
 
 
 @resource_sections("@nextgisweb/resource/resource-section/children", order=-50)
-def resource_section_children(obj, **kwargs):
+def resource_section_children(obj: Resource, **kwargs) -> dict:
     return {"resourceId": obj.id}
 
 
 @resource_sections("@nextgisweb/resource/resource-section/description", order=-60)
-def resource_section_description(obj, **kwargs):
+def resource_section_description(obj: Resource, **kwargs) -> bool:
     return bool(obj.description)
 
 
 @resource_sections("@nextgisweb/resource/resource-section/external-access")
-def resource_section_external_access(obj, *, request: Request, **kwargs):
+def resource_section_external_access(obj: Resource, *, request: Request, **kwargs) -> dict | None:
     tr = request.translate
 
     external_docs_links = request.env.component(PyramidComponent).options[
         "nextgis_external_docs_links"
     ]
-    links = list()
+    links = []
     for link in ExternalAccessLink.registry:
         if itm := link.factory(obj, request):
             links.append(
-                dict(
-                    title=tr(itm.title),
-                    help=tr(itm.help) if itm.help else None,
-                    docsUrl=itm.docs_url if external_docs_links else None,
-                    url=itm.url,
-                )
+                {
+                    "title": tr(itm.title),
+                    "help": tr(itm.help) if itm.help else None,
+                    "docsUrl": itm.docs_url if external_docs_links else None,
+                    "url": itm.url,
+                }
             )
     return {"links": links} if len(links) > 0 else None
 
 
-def setup_pyramid(comp: ResourceComponent, config: Configurator):
-    def resource_permission(request: Request, permission, resource=None):
+def setup_pyramid(comp: ResourceComponent, config: Configurator) -> None:
+    def resource_permission(
+        request: Request, permission: Permission, resource: Resource | None = None
+    ) -> None:
         if resource is None:
             resource = request.context
 
@@ -281,23 +288,23 @@ def setup_pyramid(comp: ResourceComponent, config: Configurator):
             raise InsufficientPermissions(
                 message=gettext("Insufficient '%s' permission in scope '%s' on resource id = %d.")
                 % (permission.name, permission.scope.identity, resource.id),
-                data=dict(
-                    resource=dict(id=resource.id),
-                    permission=permission.name,
-                    scope=permission.scope.identity,
-                ),
+                data={
+                    "resource": {"id": resource.id},
+                    "permission": permission.name,
+                    "scope": permission.scope.identity,
+                },
             )
 
     config.add_request_method(resource_permission, "resource_permission")
 
-    def _route(route_name, route_path, **kwargs):
+    def _route(route_name: str, route_path: str, **kwargs) -> ConfiguratorRouteHelper:
         return config.add_route(
             "resource." + route_name,
             "/resource/" + route_path,
             **kwargs,
         )
 
-    def _resource_route(route_name, route_path, **kwargs):
+    def _resource_route(route_name: str, route_path: str, **kwargs) -> ConfiguratorRouteHelper:
         return _route(
             route_name,
             route_path,

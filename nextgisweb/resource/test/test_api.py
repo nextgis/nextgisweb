@@ -195,7 +195,7 @@ def resource_stat():
                 Resource.cls,
                 func.count(Resource.id),
             ).group_by(Resource.cls)
-        )
+        )  # ty: ignore[no-matching-overload]
     total = sum(cls_count.values())
     yield total, cls_count
 

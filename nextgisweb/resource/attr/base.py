@@ -28,7 +28,7 @@ class ResourceAttr(Struct, array_like=True):
     without additional permission checks (only ResourceScope.read permission is
     required)."""
 
-    def __init_subclass__(cls, **kwargs):
+    def __init_subclass__(cls, **kwargs) -> None:
         super().__init_subclass__(**kwargs)
         if cls.__name__ != "ResourceAttrSAttribute":
             if not hasattr(cls, "__call__"):
@@ -48,8 +48,8 @@ class ResourceAttr(Struct, array_like=True):
     @staticmethod
     def helper_struct() -> type[Struct]:
         """Struct exposing all registered attribute types to TypeScript"""
-        fields: list[tuple[str, type]] = list()
-        rename: dict[str, str] = dict()
+        fields: list[tuple[str, type]] = []
+        rename: dict[str, str] = {}
         for i, a in enumerate(ResourceAttr.registry):
             name = f"attr_{i}"
             tag = a.__struct_config__.tag
@@ -77,12 +77,12 @@ class ResourceAttrSAttribute(ResourceAttr):
     sattribute: ClassVar[SAttribute]
 
     @classmethod
-    def return_type(cls):
+    def return_type(cls) -> Any:
         return_type = cls.sattribute.types.read
         return return_type if cls.mandatory else (return_type | UnsetType)
 
 
-def register_sattributess():
+def register_sattributess() -> None:
     def _camelize(s: str) -> str:
         parts = s.split("_")
         return "".join(word.capitalize() for word in parts)
@@ -114,5 +114,5 @@ def register_sattributess():
                 bases=(ResourceAttrSAttribute,),
                 tag=tag,
                 module=scls.__module__,
-                namespace=dict(sattribute=sattribute, mandatory=mandatory),
+                namespace={"sattribute": sattribute, "mandatory": mandatory},
             )

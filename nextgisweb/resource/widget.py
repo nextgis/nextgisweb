@@ -46,7 +46,7 @@ class Widget(WidgetBase):
         )
 
     def config(self) -> dict:
-        return dict()
+        return {}
 
 
 class CompositeWidget(WidgetBase):
@@ -59,7 +59,7 @@ class CompositeWidget(WidgetBase):
                 self.members.append(member)
 
     def config(self) -> dict:
-        result = dict()
+        result = {}
         for m in self.members:
             result[m.amdmod] = m.config()
         return result

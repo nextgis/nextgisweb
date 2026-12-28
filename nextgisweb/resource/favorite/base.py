@@ -62,22 +62,22 @@ class ResourceFavorite:
         )
 
     @classmethod
-    def url(cls, instance, *, request: Request):
+    def url(cls, instance, *, request: Request) -> str:  # noqa: ANN001
         assert cls.route is not None
         return request.route_url(cls.route, id=instance.resource.id)
 
 
-def from_route(route: str, label: TrStr, *, icon: str):
+def from_route(route: str, label: TrStr, *, icon: str) -> None:
     class_name = re.sub(r"(?:^|[._])(.)", lambda m: m.group(1).upper(), route) + "Favorite"
     _, kind = route.split(".", 1)
 
     type(
         class_name,
         (ResourceFavorite,),
-        dict(
-            kind=kind,
-            route=route,
-            label=label,
-            icon=icon,
-        ),
+        {
+            "kind": kind,
+            "route": route,
+            "label": label,
+            "icon": icon,
+        },
     )

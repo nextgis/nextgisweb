@@ -3,23 +3,23 @@ from nextgisweb.lib.apitype import Gap
 
 from ..component import ResourceComponent
 from ..event import OnChildClasses, OnDeletePrompt
-from ..model import ResourceCls, ResourceRef, resource_registry
+from ..model import Resource, ResourceCls, ResourceRef, resource_registry
 from ..permission import Scope
 from ..scope import ResourceScope
-from .base import ResourceAttr
+from .base import ResourceAttr, ResourceAttrContext
 
 
 class ResourceAttrParent(ResourceAttr, tag="resource.parent"):
     mandatory = True
 
-    def __call__(self, obj, *, ctx) -> ResourceRef | None:
+    def __call__(self, obj: Resource, *, ctx: ResourceAttrContext) -> ResourceRef | None:
         return ResourceRef(id=obj.parent_id) if obj.parent_id is not None else None
 
 
 class ResourceAttrParents(ResourceAttr, tag="resource.parents"):
     mandatory = True
 
-    def __call__(self, obj, *, ctx) -> list[ResourceRef]:
+    def __call__(self, obj: Resource, *, ctx: ResourceAttrContext) -> list[ResourceRef]:
         result: list[ResourceRef] = []
         parent = obj.parent
         while parent is not None:
@@ -35,7 +35,7 @@ class ResourceAttrHasPermission(ResourceAttr, tag="resource.has_permission"):
     mandatory = True
     permission: ResourcePermissionGap
 
-    def __call__(self, obj, *, ctx) -> bool:
+    def __call__(self, obj: Resource, *, ctx: ResourceAttrContext) -> bool:
         scope_identity, permission_identity = self.permission.split(".", 1)
         permission = getattr(Scope.registry[scope_identity], permission_identity)
         return obj.has_permission(permission, user=ctx.user)
@@ -44,16 +44,16 @@ class ResourceAttrHasPermission(ResourceAttr, tag="resource.has_permission"):
 class ResourceAttrChildrenCreatable(ResourceAttr, tag="resource.children_creatable"):
     mandatory = True
 
-    def __call__(self, obj, *, ctx) -> list[ResourceCls]:
+    def __call__(self, obj: Resource, *, ctx: ResourceAttrContext) -> list[ResourceCls]:
         if ResourceScope.manage_children not in obj.permissions(ctx.user):
             return []
 
         disabled = self._disabled()
-        classes = set(
+        classes = {
             cls
             for cls in resource_registry.values()
             if (cls.identity not in disabled and cls.check_parent(obj))
-        )
+        }
 
         if len(classes) == 0:
             return []
@@ -88,7 +88,7 @@ class ResourceAttrChildrenCreatable(ResourceAttr, tag="resource.children_creatab
 class ResourceAttrIsDeletable(ResourceAttr, tag="resource.is_deletable"):
     mandatory = True
 
-    def __call__(self, obj, *, ctx) -> bool:
+    def __call__(self, obj: Resource, *, ctx: ResourceAttrContext) -> bool:
         return (
             obj.parent is not None
             and obj.has_permission(ResourceScope.delete, user=ctx.user)
@@ -100,7 +100,7 @@ class ResourceAttrIsDeletable(ResourceAttr, tag="resource.is_deletable"):
 class ResourceAttrSummary(ResourceAttr, tag="resource.summary"):
     mandatory = True
 
-    def __call__(self, obj, *, ctx) -> list[tuple[str, str]]:
+    def __call__(self, obj: Resource, *, ctx: ResourceAttrContext) -> list[tuple[str, str]]:
         tr = ctx.translate
         result: list[tuple[str, str]] = []
 
