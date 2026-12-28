@@ -456,28 +456,29 @@ def permission(
     )
 
 
-def permission_explain(request: Request) -> JSONType:
+def permission_explain(
+    resource: Resource,
+    request: Request,
+    *,
+    scope: str | None = None,
+    permission: str | None = None,
+    user: UserID | None = None,
+) -> JSONType:
     """Explain effective resource permissions
 
     :returns: Detailed explanation of how effective permissions are derived"""
     request.resource_permission(ResourceScope.read)
 
-    req_scope = request.params.get("scope")
-    req_permission = request.params.get("permission")
-
-    req_user_id = request.params.get("user")
-    user = User.filter_by(id=req_user_id).one() if req_user_id is not None else request.user
-    other_user = user != request.user
+    user_obj = User.filter_by(id=user).one() if user is not None else request.user
+    other_user = user_obj != request.user
     if other_user:
         request.resource_permission(ResourceScope.change_permissions)
 
-    resource = request.context
-
-    if req_scope is not None or req_permission is not None:
+    if scope is not None or permission is not None:
         permissions = list()
         for perm in resource.class_permissions():
-            if req_scope is None or perm.scope.identity == req_scope:
-                if req_permission is None or perm.name == req_permission:
+            if scope is None or perm.scope.identity == scope:
+                if permission is None or perm.name == permission:
                     permissions.append(perm)
         if len(permissions) == 0:
             raise ValidationError(gettext("Permission not found"))
@@ -485,8 +486,8 @@ def permission_explain(request: Request) -> JSONType:
         permissions = None
 
     resolver = PermissionResolver(
-        request.context,
-        user=user,
+        resource,
+        user=user_obj,
         permissions=permissions,
         explain=True,
     )

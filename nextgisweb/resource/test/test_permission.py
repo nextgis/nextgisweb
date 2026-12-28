@@ -303,3 +303,10 @@ def test_permissions_memo(ngw_resource_group):
         assert calls == 1
     finally:
         res.permission_sets = orig
+
+
+def test_explain(ngw_resource_group, ngw_webtest_app: WebTestApp):
+    user = User.filter_by(keyname="administrator").one()
+
+    url = ResourceAPI().item_url(ngw_resource_group, "permission/explain")
+    ngw_webtest_app.get(url, query={"user": user.id}, status=200)
