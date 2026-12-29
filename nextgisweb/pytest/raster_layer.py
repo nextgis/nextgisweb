@@ -13,10 +13,10 @@ def ngw_raster_layer_s3_storage(ngw_env):
         if o not in opts:
             pytest.skip(f"Option test.storage.{o} isn't set")
 
-    return dict(
-        endpoint=opts["endpoint"],
-        bucket=opts["bucket"],
-        access_key=opts["access_key"],
-        secret_key=opts["secret_key"],
-        prefix=opts["prefix"],
-    )
+    return {
+        "endpoint": opts["endpoint"],
+        "bucket": opts["bucket"],
+        "access_key": opts["access_key"],
+        "secret_key": opts["secret_key"],
+        "prefix": opts["prefix"],
+    }

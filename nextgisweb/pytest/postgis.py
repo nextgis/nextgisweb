@@ -11,12 +11,7 @@ def ngw_postgis_engine_cleanup():
     from nextgisweb.env.environment import env
 
     environment = env()
-    comp = (
-        None
-        if environment is None or not environment.initialized
-        else environment.components.get("postgis")
-    )
-    if comp is None:
-        return
+    if environment is not None and environment.initialized:
+        from nextgisweb.postgis import PostgisComponent
 
-    comp.dispose_engines()
+        environment.component(PostgisComponent).dispose_engines()

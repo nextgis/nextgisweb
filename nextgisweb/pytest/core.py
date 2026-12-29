@@ -70,7 +70,7 @@ def ngw_core_settings_override(ngw_env):
     def wrapped(settings):
         from transaction import manager
 
-        restore = list()
+        restore = []
 
         with manager:
             for comp, name, value in settings:
@@ -206,7 +206,7 @@ def test_model_ddl(mock_table_comment, *, request):
         sql.append(SetTableComment(t))
         sql.extend(CreateIndex(idx) for idx in sorted(t.indexes, key=lambda x: x.name or ""))
 
-        # ty: ignore[unresolved-attribute]
+        # ty: ignore[missing-union-attribute]
         for listener in t.dispatch.after_create:
             if isinstance(listener, DDL):
                 sql.append(listener)
