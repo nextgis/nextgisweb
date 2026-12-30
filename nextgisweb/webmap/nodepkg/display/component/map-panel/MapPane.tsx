@@ -26,7 +26,7 @@ export const MapPane = observer(
       const dispose = reaction(
         () => display.map.mapMode,
         (mode) => {
-          setURLParam("mode", mode === "2d" ? "" : mode);
+          setURLParam("mode", mode === display.defaultMapMode ? "" : mode);
         }
       );
       return dispose;

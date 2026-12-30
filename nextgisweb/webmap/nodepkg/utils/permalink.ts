@@ -43,7 +43,9 @@ export const getPermalink = ({
     angle: display.map.rotation.toFixed(3),
     zoom: (display.map.zoom ?? 0).toFixed(3),
     styles: visibleStyles.join(","),
-    ...(display.mapMode === "2d" ? {} : { mode: display.mapMode }),
+    ...(display.mapMode === display.defaultMapMode
+      ? {}
+      : { mode: display.mapMode }),
     ...additionalParams,
   };
   if (display.map.activeBasemapKey) {

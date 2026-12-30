@@ -24,8 +24,8 @@ const MapModeControl = observer((props: MapModeControlProps) => {
         !canChangeMapMode
           ? gettext("Map mode switching is unavailable")
           : active
-            ? gettext("Switch to 3D")
-            : gettext("Switch to 2D")
+            ? gettext("Switch to 2D")
+            : gettext("Switch to 3D")
       }
       disabled={!started || !canChangeMapMode}
       onChange={(active) => {

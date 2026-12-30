@@ -1,0 +1,14 @@
+#: component.py:10
+#, server
+msgid "Enable 3D mode"
+msgstr "Включить режим 3D"
+
+#: component.py:16
+#, server
+msgid "Open map in 3D"
+msgstr "Открывать карту в режиме 3D"
+
+#: nodepkg/control-plugin.ts:17
+#, jsrealm
+msgid "3D mode"
+msgstr "Режим 3D"

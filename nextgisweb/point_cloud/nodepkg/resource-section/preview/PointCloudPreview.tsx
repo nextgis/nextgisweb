@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
   Alert,
@@ -15,8 +15,9 @@ import { CentralLoading } from "@nextgisweb/gui/component";
 import { extractError, isAbortError } from "@nextgisweb/gui/error";
 import settings from "@nextgisweb/point-cloud/client-settings";
 import type { PointCloudLayerRead } from "@nextgisweb/point-cloud/type/api";
-import pyramidSettings from "@nextgisweb/pyramid/client-settings";
 import { gettext } from "@nextgisweb/pyramid/i18n";
+import { Attributions } from "@nextgisweb/viewport-3d/Attributions";
+import type { Attribution } from "@nextgisweb/viewport-3d/Attributions";
 
 import {
   DEFAULT_EDL_RADIUS,
@@ -58,34 +59,6 @@ const DEFAULT_POINT_SIZE = 0;
 /** Marks the default value on a slider, empty labels are ignored by antd */
 function defaultMark(value: number) {
   return { [value]: " " };
-}
-
-const SAFE_URL_RE = new RegExp(pyramidSettings.urlSafePattern);
-
-interface Attribution {
-  text: string;
-  url?: string | null;
-}
-
-/** Data source attributions in the map corner, as OSM requires */
-function Attributions({ items }: { items: Attribution[] }) {
-  if (!items.length) return null;
-  return (
-    <div className="attribution">
-      {items.map(({ text, url }, idx) => (
-        <Fragment key={idx}>
-          {idx > 0 && " | "}
-          {url && SAFE_URL_RE.test(url) ? (
-            <a href={url} target="_blank" rel="noopener noreferrer">
-              {text}
-            </a>
-          ) : (
-            text
-          )}
-        </Fragment>
-      ))}
-    </div>
-  );
 }
 
 interface PointCloudPreviewProps {

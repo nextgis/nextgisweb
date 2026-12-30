@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "type": "module",
   "dependencies": {
-    "@giro3d/giro3d": "2.0.4",
+    "@giro3d/giro3d": "3.1.0",
     "@types/three": "~0.180.0",
     "laz-perf": "^0.0.7",
     "three": "~0.180.0"

@@ -12,6 +12,7 @@ import { WebMapTabsStore } from "@nextgisweb/webmap/webmap-tabs";
 import settings from "../client-settings";
 import { HighlightStore } from "../highlight-store";
 import { DEFAULT_MAP_PROJECTION } from "../map-adapter/constant";
+import { registry as adapterRegistry } from "../map-adapter/registry";
 import { MapStore } from "../ol/MapStore";
 import { PanelManager } from "../panel/PanelManager";
 import type { PluginBase } from "../plugin/PluginBase";
@@ -94,10 +95,13 @@ export class Display {
 
     const { lon, lat, zoom = 10, angle = 0 } = this.urlParams;
 
+    const mode = this.urlParams.mode ?? this.defaultMapMode;
+    const adapterPlugin = this.mapAdapters.find(({ key }) => key === mode);
+
     this.map = new MapStore({
       hmux,
       logo: false,
-      mapMode: this.urlParams.mode,
+      mapMode: adapterPlugin?.key,
       controls: [],
       initialView:
         lon !== undefined && lat !== undefined
@@ -149,6 +153,21 @@ export class Display {
       Object.entries(this.plugins).filter(
         ([, plugin]) => plugin.isEnabled?.(this) ?? true
       )
+    );
+  }
+
+  @computed
+  private get mapAdapters() {
+    return adapterRegistry
+      .queryAll()
+      .filter(({ isEnabled }) => isEnabled?.(this.config) ?? true);
+  }
+
+  @computed
+  get defaultMapMode(): string {
+    return (
+      this.mapAdapters.find(({ isDefault }) => isDefault?.(this.config))?.key ??
+      "2d"
     );
   }
 

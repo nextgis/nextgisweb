@@ -3,7 +3,7 @@ import Instance from "@giro3d/giro3d/core/Instance.js";
 import { CoordinateSystem } from "@giro3d/giro3d/core/geographic/CoordinateSystem.js";
 import { Extent } from "@giro3d/giro3d/core/geographic/Extent.js";
 import { ColorLayer } from "@giro3d/giro3d/core/layer/ColorLayer.js";
-import { ElevationLayer } from "@giro3d/giro3d/core/layer/ElevationLayer.js";
+import type { ElevationLayer } from "@giro3d/giro3d/core/layer/ElevationLayer.js";
 import Giro3DMap from "@giro3d/giro3d/entities/Map.js";
 import { MapLightingMode } from "@giro3d/giro3d/entities/MapLightingOptions.js";
 import PointCloud from "@giro3d/giro3d/entities/PointCloud.js";
@@ -13,14 +13,12 @@ import TiledImageSource from "@giro3d/giro3d/sources/TiledImageSource.js";
 import type { TiledImageSourceOptions } from "@giro3d/giro3d/sources/TiledImageSource.js";
 import { setLazPerfPath } from "@giro3d/giro3d/sources/las/config.js";
 import lazPerfWasmUrl from "laz-perf/lib/web/laz-perf.wasm?url";
-import XYZ from "ol/source/XYZ";
 import { Color, MathUtils, SRGBColorSpace, Vector3 } from "three";
 import { MapControls } from "three/addons/controls/MapControls.js";
 
 import type { PointCloudLayerRead } from "@nextgisweb/point-cloud/type/api";
 import { routeURL } from "@nextgisweb/pyramid/api";
-
-import { TerrariumFormat } from "./TerrariumFormat";
+import { createTerrainLayer } from "@nextgisweb/viewport-3d/createTerrainLayer";
 
 /**
  * OpenLayers tile source as required by Giro3D
@@ -71,9 +69,6 @@ const MAP_BACKGROUND_COLOR = "#d9d9d9";
 // Point cloud surroundings shown on the basemap, relative to its size
 const MAP_MARGIN_RATIO = 1;
 const MAP_MARGIN_MIN = 500;
-
-// Maximum zoom level of terrain tiles (AWS Terrain Tiles provide up to 15)
-const TERRAIN_MAX_ZOOM = 15;
 
 let lazPerfConfigured = false;
 
@@ -352,19 +347,7 @@ export class PointCloudViewer {
       return;
     }
 
-    const layer = new ElevationLayer({
-      // See the basemap layer above
-      extent: this.map.extent,
-      source: new TiledImageSource({
-        source: new XYZ({
-          url,
-          projection: "EPSG:3857",
-          maxZoom: TERRAIN_MAX_ZOOM,
-          crossOrigin: "anonymous",
-        }),
-        format: new TerrariumFormat(),
-      }),
-    });
+    const layer = createTerrainLayer(url, this.map.extent);
     this.terrainLayer = layer;
     await this.map.addLayer(layer);
     this.instance.notifyChange(this.map);
