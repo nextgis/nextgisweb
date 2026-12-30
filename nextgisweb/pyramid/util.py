@@ -4,6 +4,7 @@ import string
 from calendar import timegm
 from collections import defaultdict
 from collections.abc import Callable, Sequence
+from datetime import datetime
 from functools import cache
 from pathlib import Path
 from threading import Thread
@@ -12,10 +13,11 @@ from typing import Any, ClassVar, Literal
 
 from babel import Locale
 from babel.core import UnknownLocaleError
+from pyramid.config.predicates import PredicateInfo
 
 from nextgisweb.lib.logging import logger
 
-from .tomb import HTTPBadRequest, Request
+from .tomb import HTTPBadRequest, Request, Response
 
 
 def viewargs[T](
@@ -42,8 +44,8 @@ def _static_path_re() -> re.Pattern:
 class StaticMap:
     _path_re: ClassVar[re.Pattern] = _static_path_re()
 
-    def __init__(self):
-        def node():
+    def __init__(self) -> None:
+        def node() -> Any:
             res = defaultdict(node)
             res[None] = None
             return res
@@ -77,16 +79,16 @@ class StaticMap:
 
 
 class StaticSourcePredicate:
-    def __init__(self, value, config):
+    def __init__(self, value: bool, config: PredicateInfo) -> None:
         assert value is True
         self.value = value
 
-    def text(self):
+    def text(self) -> str:
         return "static_source"
 
     phash = __repr__ = text
 
-    def __call__(self, context, request: Request):
+    def __call__(self, context: dict, request: Request) -> bool:
         subpath = context["match"]["subpath"]
         static_map = request.registry.settings["pyramid.static_map"]
 
@@ -101,19 +103,19 @@ class StaticSourcePredicate:
             return True
 
 
-def gensecret(length):
+def gensecret(length: int) -> str:
     symbols = string.ascii_letters + string.digits
     return "".join([secrets.choice(symbols) for i in range(length)])
 
 
-def datetime_to_unix(dt):
+def datetime_to_unix(dt: datetime) -> int:
     return timegm(dt.timetuple())
 
 
 origin_pattern = re.compile(r"^(https?)://(\*\.)?([\w\-\.]{3,})(:\d{2,5})?/?$")
 
 
-def parse_origin(url):
+def parse_origin(url: str) -> tuple[bool, str, str, str]:
     m = origin_pattern.match(url)
     if m is None:
         raise ValueError("Invalid origin.")
@@ -135,7 +137,9 @@ def get_text_direction(code: str) -> Literal["ltr", "rtl"]:
     return locale.text_direction
 
 
-def set_output_buffering(request: Request, response, value, *, strict=False):
+def set_output_buffering(
+    request: Request, response: Response, value: bool | None, *, strict: bool = False
+) -> None:
     from .component import PyramidComponent
 
     if value is None:
@@ -153,9 +157,9 @@ def set_output_buffering(request: Request, response, value, *, strict=False):
         raise RuntimeError("Failed to set output buffering")
 
 
-def restart_delayed(delay: int = 5):
+def restart_delayed(delay: int = 5) -> None:
     try:
-        import uwsgi  # ty: ignore[unresolved-import]
+        import uwsgi  # ty: ignore[import-not-found]
     except ImportError:
         uwsgi = None
 
@@ -169,7 +173,7 @@ def restart_delayed(delay: int = 5):
         else:
             raise NotImplementedError
 
-    def target():
+    def target() -> None:
         logger.info("Reloading in %d seconds...", delay)
         sleep(delay)
         impl()

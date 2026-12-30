@@ -8,7 +8,7 @@ from .component import PyramidComponent
 @sys_info_hook()
 def sys_info(comp: PyramidComponent) -> SysInfoResult:
     try:
-        import uwsgi  # ty: ignore[unresolved-import]
+        import uwsgi  # ty: ignore[import-not-found]
 
         yield ("uWSGI", uwsgi.version.decode())
     except ImportError:

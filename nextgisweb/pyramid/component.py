@@ -1,6 +1,6 @@
 import signal
 from abc import ABC, abstractmethod
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import timedelta
 from os import getenv
 from typing import Any
@@ -8,7 +8,7 @@ from typing import Any
 import transaction
 from pyramid.interfaces import ITweens
 
-from nextgisweb.env import Component
+from nextgisweb.env import Component, Env
 from nextgisweb.lib.config import Option, OptionAnnotations
 from nextgisweb.lib.datetime import utcnow_naive
 from nextgisweb.lib.imptool import module_path
@@ -24,11 +24,11 @@ from .util import StaticMap, gensecret
 class PyramidComponent(Component):
     static_key: str
 
-    def __init__(self, env, settings):
-        self.client_types: list[Any] = list()
+    def __init__(self, env: Env, settings: Mapping[str, Any]) -> None:
+        self.client_types: list[Any] = []
         super().__init__(env, settings)
 
-    def make_app(self, settings={}):
+    def make_app(self, settings: Mapping[str, Any] = {}) -> Configurator:
         core = self.env.component(CoreComponent)
         settings = {
             **self._settings,
@@ -53,7 +53,7 @@ class PyramidComponent(Component):
 
         config.commit()
 
-        self.route_meta = route_meta = dict()
+        self.route_meta = route_meta = {}
         for route in iter_routes(config.registry.introspector):
             if not route.client or route.name.startswith("_"):
                 continue
@@ -67,12 +67,12 @@ class PyramidComponent(Component):
 
         return config
 
-    def initialize_db(self):
+    def initialize_db(self) -> None:
         core = self.env.component(CoreComponent)
         core.init_settings(self.identity, "custom_css.ckey", gensecret(8))
         core.init_settings(self.identity, "company_logo.ckey", gensecret(8))
 
-    def setup_pyramid(self, config):
+    def setup_pyramid(self, config: Configurator) -> None:
         from . import api, lunkwill, view
         from . import uacompat as uac
 
@@ -83,7 +83,7 @@ class PyramidComponent(Component):
         rt_not_set = self.options["request_timeout"] is None
 
         try:
-            import uwsgi  # ty: ignore[unresolved-import]
+            import uwsgi  # ty: ignore[import-not-found]
         except ImportError:
             uwsgi = None
             lunkwill_rpc = False
@@ -122,10 +122,10 @@ class PyramidComponent(Component):
         if rt_not_set and (ev := self.options["request_timeout"]):
             logger.debug("Request timeout %s detected from uWSGI", str(ev))
 
-    def client_type(self, tdef: Any):
+    def client_type(self, tdef: Any) -> None:
         self.client_types.append(tdef)
 
-    def cleanup(self):
+    def cleanup(self) -> None:
         from .model import Session
 
         logger.info("Cleaning up sessions...")

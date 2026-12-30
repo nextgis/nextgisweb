@@ -16,12 +16,12 @@ class Breadcrumb(Struct, kw_only=True):
     icon: str | None = None
 
     @classmethod
-    def register(cls, func: BreadcrumbAdapter):
+    def register(cls, func: BreadcrumbAdapter) -> None:
         cls.adapters.append(func)
 
 
-def breadcrumb_path(obj, request: Request):
-    result = list()
+def breadcrumb_path(obj: Any, request: Request) -> list[Breadcrumb]:
+    result = []
     while obj is not None:
         for a in Breadcrumb.adapters:
             aresult = a(obj, request)

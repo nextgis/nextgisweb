@@ -1,4 +1,7 @@
+from collections.abc import Callable
+
 from pyramid.interfaces import IRoutesMapper
+from pyramid.registry import Registry
 
 from nextgisweb.core import CoreComponent
 
@@ -32,10 +35,12 @@ def check_origin(request: Request, origin: str) -> bool:
     return False
 
 
-def tween_factory(handler, registry):
+def tween_factory(
+    handler: Callable[[Request], Response], registry: Registry
+) -> Callable[[Request], Response]:
     """Tween adds Access-Control-* headers for simple and preflighted CORS requests."""
 
-    def cors_tween(request: Request):
+    def cors_tween(request: Request) -> Response:
         if (
             request.path_info.startswith("/api/")
             and (origin := request.headers.get("Origin")) is not None
@@ -91,7 +96,7 @@ def tween_factory(handler, registry):
                     cors_headerlist.append(("Access-Control-Expose-Headers", ", ".join(resp_ch)))
 
                 @request.add_response_callback
-                def _set_response_cors_headers(request: Request, response):
+                def _set_response_cors_headers(request: Request, response: Response) -> None:
                     response.headerlist.extend(cors_headerlist)
 
         # Run default request handler
@@ -100,7 +105,7 @@ def tween_factory(handler, registry):
     return cors_tween
 
 
-def includeme(config: Configurator):
+def includeme(config: Configurator) -> None:
     config.add_request_method(check_origin)
     config.add_tween(
         f"{__name__}.{tween_factory.__name__}",

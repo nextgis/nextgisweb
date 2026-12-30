@@ -1,9 +1,12 @@
 import sys
-from typing import Annotated, Any, Protocol, Self
+from collections.abc import Callable
+from types import TracebackType
+from typing import Annotated, Any, Protocol, Self, cast
 
 import pyramid.httpexceptions as httpexceptions
 from msgspec import UNSET, Struct, UnsetType
 from msgspec import DecodeError as MsgspecDecodeError
+from pyramid.registry import Registry
 from pyramid.request import RequestLocalCache
 
 from nextgisweb.env import gettext, inject
@@ -22,7 +25,7 @@ from .tomb.predicate import ErrorRendererPredicate
 JSENTRY = jsentry("@nextgisweb/pyramid/error-page")
 
 
-def includeme(config: Configurator):
+def includeme(config: Configurator) -> None:
     DB_TFACTORY = "nextgisweb.pyramid.db.tween_factory"
 
     ERR_TFACTORY = "nextgisweb.pyramid.exception.handled_exception_tween_factory"
@@ -33,7 +36,7 @@ def includeme(config: Configurator):
 
     # PYRAMID REDEFINED METHODS FOR ERROR HANDLING / CACHING
     @RequestLocalCache()
-    def json_body(req):
+    def json_body(req: Request) -> Any:
         try:
             return json.loadb(req.body)
         except MsgspecDecodeError as exc:
@@ -57,13 +60,13 @@ def is_tests_raise(request: Request) -> bool:
 
 @inject()
 def handled_exception_tween_factory(
-    handler,
-    registry,
+    handler: Callable[[Request], Response],
+    registry: Registry,
     *,
     err_response: ErrorHandler = inject.arg(),
-):
+) -> Callable[[Request], Response]:
 
-    def handled_exception_tween(request: Request):
+    def handled_exception_tween(request: Request) -> Response:
         try:
             return handler(request)
         except (httpexceptions.HTTPSuccessful, httpexceptions.HTTPRedirection) as exc:
@@ -86,12 +89,12 @@ def handled_exception_tween_factory(
 
 @inject()
 def unhandled_exception_tween_factory(
-    handler,
-    registry,
+    handler: Callable[[Request], Response],
+    registry: Registry,
     *,
     exc_response: ErrorHandler = inject.arg(),
-):
-    def unhandled_exception_tween(request: Request):
+) -> Callable[[Request], Response | None]:
+    def unhandled_exception_tween(request: Request) -> Response | None:
         try:
             return handler(request)
         except Exception as exc:
@@ -121,7 +124,7 @@ def unhandled_exception_tween_factory(
     return unhandled_exception_tween
 
 
-def exc_qualname(exc):
+def exc_qualname(exc: Exception) -> str:
     cls = exc.__class__
     module = cls.__module__
     name = getattr(cls, "__qualname__", None)
@@ -171,12 +174,12 @@ def html_error_response(*, exc: UserException, request: Request, **kwargs) -> Re
     err_data = ErrorResponse.from_exception(exc, request=request)
     response = render_to_response(
         REACT_RENDERER,
-        dict(
-            entrypoint=JSENTRY,
-            props=dict(error_json=err_data),
-            layout_mode="headerOnly",
-            title=err_data.title,
-        ),
+        {
+            "entrypoint": JSENTRY,
+            "props": {"error_json": err_data},
+            "layout_mode": "headerOnly",
+            "title": err_data.title,
+        },
         request=request,
     )
 
@@ -207,7 +210,11 @@ class InternalServerError(UserException):
     )
     http_status_code = 500
 
-    def __init__(self, exc_info):
+    def __init__(
+        self,
+        exc_info: tuple[type[BaseException], BaseException, TracebackType]
+        | tuple[None, None, None],
+    ) -> None:
         super().__init__()
         self.exc_info = exc_info
 
@@ -216,8 +223,8 @@ class PyramidHTTPError(UserException):
     _tm_data: tuple[tuple[type[httpexceptions.HTTPError], TrStr, TrStr], ...] = (
         (
             httpexceptions.HTTPInternalServerError,
-            InternalServerError.title,
-            InternalServerError.message,
+            cast(TrStr, InternalServerError.title),
+            cast(TrStr, InternalServerError.message),
         ),
         (
             httpexceptions.HTTPBadRequest,
@@ -263,7 +270,7 @@ class PyramidHTTPError(UserException):
         ),
     )
 
-    def __init__(self, exc: httpexceptions.HTTPError):
+    def __init__(self, exc: httpexceptions.HTTPError) -> None:
         for cls, title, message in self._tm_data:
             if isinstance(exc, cls):
                 break

@@ -1,4 +1,5 @@
 from collections import defaultdict
+from collections.abc import Callable
 from inspect import isclass
 from itertools import chain
 from typing import Any, cast
@@ -7,6 +8,7 @@ from msgspec import NODEFAULT, UNSET
 from msgspec.inspect import Metadata, type_info
 from msgspec.json import schema_components
 from msgspec.msgpack import Decoder as MsgpackDecoder
+from pyramid.registry import Introspector
 
 from nextgisweb.env import Component, inject
 from nextgisweb.lib.apitype import ContentType as CType
@@ -19,29 +21,29 @@ from ..tomb import Response, is_json_type, iter_routes
 from .docstring import Docstring
 
 
-def _apply_json_content_type(ct, tdef):
+def _apply_json_content_type(ct: CType, tdef: Any) -> CType:
     if ct == CType.EMPTY and is_json_type(unannotate(tdef)):
         return CType.JSON
     return ct
 
 
-def _del_if_none(obj, *keys):
+def _del_if_none(obj: dict, *keys: str) -> None:
     for key in keys:
         if obj.get(key, NODEFAULT) is None:
             del obj[key]
 
 
-def _del_if_false(obj, *keys):
+def _del_if_false(obj: dict, *keys: str) -> None:
     for key in keys:
         if obj.get(key, NODEFAULT) is False:
             del obj[key]
 
 
-def _pfact(pin, **defaults):
-    res = list()
+def _pfact(pin: str, **defaults) -> tuple[list[dict], Callable]:
+    res = []
 
-    def _append(name, **kwargs):
-        obj = dict()
+    def _append(name: str, **kwargs) -> None:
+        obj = {}
         obj["in"] = pin
         obj["name"] = name
         obj.update(defaults)
@@ -53,11 +55,11 @@ def _pfact(pin, **defaults):
     return res, _append
 
 
-def _ctag(cid):
+def _ctag(cid: str) -> str:
     return Component.registry[cid].basename
 
 
-def _context_str(context):
+def _context_str(context: Any) -> str | None:
     if context is None:
         return None
     if identity := getattr(context, "identity", None):
@@ -65,38 +67,40 @@ def _context_str(context):
     return context.__name__
 
 
-def _context_param(value):
+def _context_param(value: str) -> dict[str, Any]:
     desc = "OpenAPI discriminator for overloaded operations ignored during request processing"
-    return dict(schema=dict(type="string", enum=[value]), description=desc)
+    return {"schema": {"type": "string", "enum": [value]}, "description": desc}
 
 
 @inject()
-def openapi(introspector, prefix="/api/", *, comp: PyramidComponent = inject.arg()):
-    doc: dict[str, Any] = dict(openapi="3.1.0")
+def openapi(
+    introspector: Introspector, prefix: str = "/api/", *, comp: PyramidComponent = inject.arg()
+) -> dict[str, Any]:
+    doc: dict[str, Any] = {"openapi": "3.1.0"}
 
-    info = doc["info"] = dict()
+    info = doc["info"] = {}
     distr = comp.env.options.with_prefix("distribution")
     info["title"] = distr.get("description", "NextGIS Web")
     info["version"] = distr.get("version", "0.0.0.dev0")
 
     paths = doc["paths"] = defaultdict(dict)
-    components = doc["components"] = dict()
+    components = doc["components"] = {}
 
     schema_refs = []
 
-    def schema_ref(tdef, default=UNSET):
+    def schema_ref(tdef: Any, default: Any = UNSET) -> dict[str, Any]:
         if tdef is JSONType:
             return {}
 
-        ref = dict()
+        ref = {}
         if default not in (UNSET, NODEFAULT):
             ref["default"] = default
 
         schema_refs.append((tdef, ref))
         return ref
 
-    def schema_for_json(ct, tdef, *, response=False):
-        result = dict()
+    def schema_for_json(ct: CType, tdef: Any, *, response: bool = False) -> dict[str, Any]:
+        result = {}
         if ct == CType.JSON:
             if response and len(union := decompose_union(tdef, annotated=True)) > 1:
                 # Workaround for response union types which MsgSpec unable to
@@ -105,7 +109,7 @@ def openapi(introspector, prefix="/api/", *, comp: PyramidComponent = inject.arg
                     MsgpackDecoder(tdef)
                 except TypeError as exc:
                     assert exc.args[0].startswith("Type unions may not contain ")
-                    result["schema"] = dict(oneOf=[schema_ref(m) for m in union])
+                    result["schema"] = {"oneOf": [schema_ref(m) for m in union]}
                     return result
 
             origin = unannotate(tdef)
@@ -131,7 +135,7 @@ def openapi(introspector, prefix="/api/", *, comp: PyramidComponent = inject.arg
                 ptype = pobj.type
                 if (pvobj := view_path_params_renamed.get(pname)) is not None:
                     ptype = annotate(ptype, pvobj.extras)
-                p_kwargs = dict()
+                p_kwargs = {}
                 ti = type_info(ptype)
                 if isinstance(ti, Metadata) and (ejs := ti.extra_json_schema):
                     if desc := ejs.get("description"):
@@ -145,14 +149,15 @@ def openapi(introspector, prefix="/api/", *, comp: PyramidComponent = inject.arg
             oper_context = _context_str(view.context)
             assert isinstance(route.overloaded, bool)
             if route.overloaded:
+                assert oper_context is not None
                 oper_pattern += f"?context={oper_context}"
                 o_param("context", **_context_param(oper_context))
 
             # Create operation object
-            oper: dict[str, Any] = dict(
-                tags=[_ctag(view.component)],
-                deprecated=view.deprecated,
-            )
+            oper: dict[str, Any] = {
+                "tags": [_ctag(view.component)],
+                "deprecated": view.deprecated,
+            }
 
             # Register operation at path
             paths[oper_pattern][view.method.lower()] = oper
@@ -174,7 +179,7 @@ def openapi(introspector, prefix="/api/", *, comp: PyramidComponent = inject.arg
             # Operation parameters
             for param in chain(*(p.spreaded for p in view.query_params.values())):
                 ti = type_info(param.type)
-                ejs = ti.extra_json_schema if isinstance(ti, Metadata) else dict()
+                ejs = ti.extra_json_schema if isinstance(ti, Metadata) else {}
                 assert isinstance(ejs, dict)
 
                 if (pdesc := dstr.params.get(param.name)) is None:
@@ -194,8 +199,8 @@ def openapi(introspector, prefix="/api/", *, comp: PyramidComponent = inject.arg
 
             # Request body
             if btype := view.body_type:
-                rbody = oper["requestBody"] = dict()
-                rbody_content = rbody["content"] = dict()
+                rbody = oper["requestBody"] = {}
+                rbody_content = rbody["content"] = {}
                 for t, ct in iter_anyof(btype, CType()):
                     ct = _apply_json_content_type(ct, t)
                     rbody_content[str(ct)] = schema_for_json(ct, t)
@@ -234,7 +239,7 @@ def openapi(introspector, prefix="/api/", *, comp: PyramidComponent = inject.arg
                         subst = ct_arr[0]
                     else:
                         one_off = [ct_itm["schema"] for ct_itm in ct_arr]
-                        subst = dict(schema=dict(oneOf=one_off))
+                        subst = {"schema": {"oneOf": one_off}}
                     sc_obj["content"][ct] = subst
 
     return doc

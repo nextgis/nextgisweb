@@ -9,7 +9,7 @@ from .component import PyramidComponent
 @stats_hook()
 @inject()
 def stats(comp: PyramidComponent, *, core: CoreComponent = inject.arg()) -> dict:
-    result = dict()
+    result = {}
 
     try:
         result["cors"] = len(core.settings_get("pyramid", "cors_allow_origin")) > 0

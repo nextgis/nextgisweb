@@ -52,7 +52,7 @@ def _layer_bbox(el, *, version):
     if version == "1.3.0":
         if (exbbox := find_tag(el, "EX_GeographicBoundingBox")) is not None:
             return [
-                float(find_tag(exbbox, tag).text)
+                float(find_tag(exbbox, tag, must=True).text)
                 for tag in (
                     "westBoundLongitude",
                     "southBoundLatitude",

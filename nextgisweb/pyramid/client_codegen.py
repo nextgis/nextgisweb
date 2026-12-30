@@ -19,7 +19,7 @@ from .tomb import Configurator, Response, iter_routes
 @client_codegen_hook()
 def client_codegen(comp: PyramidComponent) -> None:
     nodepkg = comp.root_path / "nodepkg"
-    config = comp.make_app(settings=dict())
+    config = comp.make_app(settings={})
     update_text_file(nodepkg / "api/type.inc.d.ts", api_type(comp, config))
     update_text_file(nodepkg / "api/route.inc.ts", route(comp, config))
 
@@ -35,18 +35,18 @@ class Operation(Struct, kw_only=True):
 
     basename: str = field(default_factory=lambda: f"_Operation{counter()}")
 
-    def set_if_supported(self, attr: Literal["body", "response"], type: Any):
+    def set_if_supported(self, attr: Literal["body", "response"], type: Any) -> bool | None:
         otype = unannotate(type)
         if otype is None or otype is Response:
             return False
         self.has_types = True
         setattr(self, attr, type)
 
-    def is_empty(self):
+    def is_empty(self) -> bool:
         return not self.has_types and len(self.query) == 0
 
     def struct(self) -> type[Struct]:
-        fields = list()
+        fields = []
         if len(self.query) > 0:
             query_struct = defstruct(f"{self.basename}Query", list(self.query.items()))
             fields.append(("query", query_struct))
@@ -69,7 +69,7 @@ class Route(Struct, kw_only=True):
     basename: str = field(default_factory=lambda: f"_Route{counter()}")
 
     def field(self, name: str) -> tuple[str, type[Struct], Any]:
-        fields = list()
+        fields = []
         fields.append(("path_obj", self.type_path_obj(), field(name="pathObj")))
         fields.append(("path_arr", self.type_path_arr(), field(name="pathArr")))
         for a in self.__struct_fields__:
@@ -83,7 +83,7 @@ class Route(Struct, kw_only=True):
     def type_path_arr(self) -> type[Struct]:
         return defstruct(f"{self.basename}PathArr", list(self.path.items()), array_like=True)
 
-    def is_empty(self):
+    def is_empty(self) -> bool:
         return all(len(getattr(self, a)) == 0 for a in self.__struct_fields__ if a != "basename")
 
 

@@ -1,15 +1,20 @@
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 from mako.lookup import TemplateLookup
+from mako.template import Template
 from msgspec.json import encode as msgspec_dumpb
+from pyramid.events import BeforeRender
+from pyramid.renderers import RendererHelper
 
 from nextgisweb.env.package import pkginfo
 from nextgisweb.lib.json import dumpb as json_dumpb
 
 
 class JSON:
-    def __call__(self, info):
-        def _render(value, system):
+    def __call__(self, info: RendererHelper) -> Callable[[Any, BeforeRender], bytes]:
+        def _render(value: Any, system: BeforeRender) -> bytes:
             request = system.get("request")
             if request is not None:
                 response = request.response
@@ -20,8 +25,8 @@ class JSON:
 
 
 class MsgSpec:
-    def __call__(self, info):
-        def _render(value, system):
+    def __call__(self, info: RendererHelper) -> Callable[[Any, BeforeRender], bytes]:
+        def _render(value: Any, system: BeforeRender) -> bytes:
             request = system.get("request")
             if request is not None:
                 response = request.response
@@ -32,10 +37,10 @@ class MsgSpec:
 
 
 class _MakoTemplateLookup(TemplateLookup):
-    def adjust_uri(self, uri, relativeto):
+    def adjust_uri(self, uri: str, relativeto: str) -> str:
         return uri
 
-    def get_template(self, uri):
+    def get_template(self, uri: str) -> Template:
         try:
             if self.filesystem_checks:
                 return self._check(uri, self._collection[uri])
@@ -52,13 +57,14 @@ class _MakoTemplateLookup(TemplateLookup):
 
 
 class Mako:
-    def __init__(self, opts):
+    def __init__(self, opts: dict) -> None:
         self.lookup = _MakoTemplateLookup(**opts)
 
-    def __call__(self, info):
+    def __call__(self, info: RendererHelper) -> Callable[[dict, BeforeRender], str]:
+        assert info.name is not None
         template = self.lookup.get_template(info.name)
 
-        def _render(value, system):
+        def _render(value: dict, system: BeforeRender) -> str:
             value["tr"] = system["tr"]
 
             if (request := system.get("request")) is not None:

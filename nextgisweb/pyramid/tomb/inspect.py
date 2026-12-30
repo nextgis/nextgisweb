@@ -4,6 +4,7 @@ from collections.abc import Generator
 from dataclasses import dataclass, fields
 
 from pyramid.config.actions import ActionInfo
+from pyramid.registry import Introspectable, Introspector
 
 from .predicate import RouteMeta, ViewMeta
 from .types import RequestMethodType, RequestMethodValues
@@ -22,8 +23,8 @@ class RouteInspector(RouteMeta):
     views: Generator[ViewInspector]
 
 
-def iter_routes(introspector) -> Generator[RouteInspector]:
-    def views(related) -> Generator[ViewInspector]:
+def iter_routes(introspector: Introspector) -> Generator[RouteInspector]:
+    def views(related: list[Introspectable]) -> Generator[ViewInspector]:
         for itm in filter(lambda i: i.category_name == "views", related):
             view_meta = itm["view_meta"]
             assert isinstance(view_meta, ViewMeta)

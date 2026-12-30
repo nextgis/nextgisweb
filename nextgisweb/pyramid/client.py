@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Callable
 from inspect import signature
 from typing import Any, Protocol
 
@@ -20,11 +21,11 @@ class _CSCallable[C: Component](Protocol):
 registry = defaultdict[str, dict[str, _CSCallable]](dict)
 
 
-def client_setting(name: str, *, stacklevel: int = 0):
+def client_setting(name: str, *, stacklevel: int = 0) -> Callable[[_CSCallable], _CSCallable]:
     module = module_from_stack(stacklevel)
     comp_id = pkginfo.component_by_module(module, required=True)
 
-    def decorator(func: _CSCallable):
+    def decorator(func: _CSCallable) -> _CSCallable:
         registry[comp_id][name] = func
         return func
 
@@ -53,7 +54,7 @@ def struct_type(comp: Component) -> type[Struct] | None:
 
 
 def evaluate[S: Struct](comp: Component, request: Request, *, struct_type: type[S]) -> S:
-    field_values = dict()
+    field_values = {}
     for name, func in registry[comp.identity].items():
         field_values[name] = func(comp, request)
     return struct_type(**field_values)

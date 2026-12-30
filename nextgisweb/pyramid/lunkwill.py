@@ -17,13 +17,13 @@ class LunkwillIntercepionExpected(NotConfigured):
 
 
 @inject()
-def interception_expected(request: Request, *, comp: PyramidComponent = inject.arg()):
+def interception_expected(request: Request, *, comp: PyramidComponent = inject.arg()) -> None:
     if not comp.options["lunkwill.enabled"]:
         raise LunkwillNotConfigured
     raise LunkwillIntercepionExpected
 
 
-def setup_pyramid(comp: PyramidComponent, config: Configurator):
+def setup_pyramid(comp: PyramidComponent, config: Configurator) -> None:
     config.add_route(
         "lunkwill.summary",
         "/api/lunkwill/{id:str}/summary",

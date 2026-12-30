@@ -1,10 +1,11 @@
 import os
 import os.path
 from base64 import b64decode
-from collections.abc import Iterable
+from collections.abc import Generator, Iterable
 from datetime import timedelta
 from functools import cache
 from hashlib import md5
+from pathlib import Path
 from time import sleep
 from typing import Protocol
 
@@ -17,9 +18,9 @@ from pyramid.events import BeforeRender
 from sqlalchemy import text
 from sqlalchemy.exc import NoResultFound
 
-from nextgisweb.env import Component, DBSession, gettext, inject
+from nextgisweb.env import Base, Component, DBSession, gettext, inject
 from nextgisweb.env.hook import ComponentHook, ComponentHookProtocol
-from nextgisweb.env.package import pkginfo
+from nextgisweb.env.package import Package, pkginfo
 from nextgisweb.lib.apitype import JSONType
 from nextgisweb.lib.datetime import utcnow_naive
 from nextgisweb.lib.i18n import trstr_factory
@@ -49,7 +50,7 @@ from .tomb import (
     Response,
     StaticFileResponse,
 )
-from .uacompat import FAMILIES
+from .uacompat import FAMILIES, Family
 from .uacompat import parse_header as ua_parse_header
 from .util import StaticMap, StaticSourcePredicate, set_output_buffering, viewargs
 
@@ -58,22 +59,22 @@ UPDATE_JSENTRY = jsentry("@nextgisweb/pyramid/update")
 LAYOUT_JSENTRY = jsentry("@nextgisweb/pyramid/layout")
 
 
-class ModelFactory:
-    def __init__(self, context, *, key="id", tdef=int):
+class ModelFactory[T: Base]:
+    def __init__(self, context: type[T], *, key: str = "id", tdef: type = int) -> None:
         self.key = key
         self.tdef = tdef
         self.context = context
 
-    def __call__(self, request: Request):
+    def __call__(self, request: Request) -> T:
         model_id = request.path_param[self.key]
         try:
-            obj = self.context.filter(self.context.id == model_id).one()
+            obj = self.context.filter_by(id=model_id).one()
         except NoResultFound:
             raise HTTPNotFound
         return obj
 
     @property
-    def annotations(self):
+    def annotations(self) -> dict[str, type]:
         return {self.key: self.tdef}
 
 
@@ -90,14 +91,16 @@ def template_include(comp: PyramidComponent) -> Iterable[str]:
 
 
 @inject()
-def static_view(request: Request, skey: str, *, comp: PyramidComponent = inject.arg()):
+def static_view(
+    request: Request, skey: str, *, comp: PyramidComponent = inject.arg()
+) -> StaticFileResponse:
     static_path = request.environ["static_path"]
     cache = skey == comp.static_key
     return StaticFileResponse(str(static_path), cache=cache, request=request)
 
 
 @inject()
-def asset_favicon(request: Request, *, pyramid: PyramidComponent = inject.arg()):
+def asset_favicon(request: Request, *, pyramid: PyramidComponent = inject.arg()) -> FileResponse:
     fn_favicon = pyramid.options["favicon"]
     if os.path.isfile(fn_favicon):
         return FileResponse(fn_favicon, request=request, content_type="image/x-icon")
@@ -106,7 +109,9 @@ def asset_favicon(request: Request, *, pyramid: PyramidComponent = inject.arg())
 
 
 @inject()
-def asset_css(request: Request, *, ckey: str | None = None, core: CoreComponent = inject.arg()):
+def asset_css(
+    request: Request, *, ckey: str | None = None, core: CoreComponent = inject.arg()
+) -> Response:
     response = Response(
         core.settings_get("pyramid", "custom_css", ""),
         content_type="text/css",
@@ -121,7 +126,9 @@ def asset_css(request: Request, *, ckey: str | None = None, core: CoreComponent 
 
 
 @inject()
-def asset_hlogo(request: Request, *, ckey: str | None = None, core: CoreComponent = inject.arg()):
+def asset_hlogo(
+    request: Request, *, ckey: str | None = None, core: CoreComponent = inject.arg()
+) -> Response:
     if (data := core.settings_get("pyramid", "logo", None)) is None:
         raise HTTPNotFound()
     mime_type, file = data
@@ -141,7 +148,7 @@ def asset_blogo(
     ckey: str | None = None,
     core: CoreComponent = inject.arg(),
     company_logo: CompanyLogo = inject.arg(),
-):
+) -> Response:
     if (view := company_logo()) is None:
         raise HTTPNotFound()
 
@@ -154,11 +161,8 @@ def asset_blogo(
     return response
 
 
-def home(request: Request):
-    try:
-        home_path = request.env.component(CoreComponent).settings_get("pyramid", "home_path")
-    except KeyError:
-        home_path = None
+def home(request: Request) -> Response:
+    home_path = request.env.component(CoreComponent).settings_get("pyramid", "home_path", None)
 
     if home_path is not None:
         if home_path.lower().startswith(("http://", "https://")):
@@ -172,7 +176,7 @@ def home(request: Request):
         return HTTPFound(location=request.route_url("resource.show", id=0))
 
 
-def contact_administrator_redirect(request: Request):
+def contact_administrator_redirect(request: Request) -> Response:
     if nbase := request.env.component(CoreComponent).options["contact_administrator_url"]:
         location = nbase.format(instance_id=request.env.component(CoreComponent).instance_id)
         raise HTTPFound(location=location)
@@ -191,49 +195,49 @@ def openapi_json_test(request: Request) -> JSONType:
 
 
 @react_renderer("@nextgisweb/pyramid/swagger-ui")
-def swagger(request: Request):
-    return dict(
-        title=gettext("OpenAPI documentation"),
-        props=dict(url=request.route_url("pyramid.openapi_json")),
-    )
+def swagger(request: Request) -> dict:
+    return {
+        "title": gettext("OpenAPI documentation"),
+        "props": {"url": request.route_url("pyramid.openapi_json")},
+    }
 
 
 @react_renderer("@nextgisweb/pyramid/control-panel")
 @inject()
-def control_panel(request: Request, *, comp: PyramidComponent = inject.arg()):
+def control_panel(request: Request, *, comp: PyramidComponent = inject.arg()) -> dict:
     if not request.user.is_administrator and len(request.user.effective_permissions) == 0:
         raise ForbiddenError
-    return dict(
-        title=gettext("Control panel"),
-    )
+    return {
+        "title": gettext("Control panel"),
+    }
 
 
-def locale(request: Request, locale: str):
+def locale(request: Request, locale: str) -> Response:
     @request.add_response_callback
-    def callback(request: Request, response):
+    def callback(request: Request, response: Response) -> None:
         response.set_cookie("ngw_slg", locale, **WebSession.cookie_settings(request))
 
     return HTTPFound(location=request.GET.get("next", request.application_url))
 
 
 @react_renderer("@nextgisweb/pyramid/system-info")
-def sysinfo(request: Request):
+def sysinfo(request: Request) -> dict:
     request.require_administrator()
     tr = request.translate
 
-    def _package(pobj):
+    def _package(pobj: Package) -> dict:
         pdescription = pobj.metadata.get("Summary")
         if not pdescription or pdescription == "UNKNOWN":
             pdescription = pobj.name
         pcommit = pobj.commit
         if pcommit and pobj.dirty:
             pcommit += "+"
-        return dict(
-            name=pobj.name,
-            description=pdescription,
-            version=pobj.version,
-            commit=pcommit,
-        )
+        return {
+            "name": pobj.name,
+            "description": pdescription,
+            "version": pobj.version,
+            "commit": pcommit,
+        }
 
     packages = [_package(pobj) for pobj in request.env.packages.values()]
     packages.sort(key=lambda o: "" if o["name"] == "nextgisweb" else o["name"])
@@ -242,54 +246,54 @@ def sysinfo(request: Request):
     for comp, func in sys_info_hook:
         platform.extend((tr(k), tr(v)) for k, v in func(comp))
 
-    def _browser_support(fid, fam):
+    def _browser_support(fid: str, fam: Family) -> tuple[str, int]:
         min_ver = request.env.component(PyramidComponent).options[f"uacompat.{fid}"]
         return (fam.alias, min_ver)
 
     ua_parsed = ua_parse_header(ua_header) if (ua_header := request.user_agent) else None
-    browser = dict(
-        support=[_browser_support(fid, fam) for fid, fam in FAMILIES.items()],
-        current=(FAMILIES[ua_parsed[0]].alias, ua_parsed[1]) if ua_parsed else None,
-    )
+    browser = {
+        "support": [_browser_support(fid, fam) for fid, fam in FAMILIES.items()],
+        "current": (FAMILIES[ua_parsed[0]].alias, ua_parsed[1]) if ua_parsed else None,
+    }
 
-    return dict(
-        title=gettext("System information"),
-        props=dict(packages=packages, platform=platform, browser=browser),
-    )
+    return {
+        "title": gettext("System information"),
+        "props": {"packages": packages, "platform": platform, "browser": browser},
+    }
 
 
 @react_renderer("@nextgisweb/pyramid/fonts")
-def fonts(request: Request):
+def fonts(request: Request) -> dict:
     request.require_administrator()
-    return dict(
-        title=gettext("Font management"),
-    )
+    return {
+        "title": gettext("Font management"),
+    }
 
 
 @react_renderer("@nextgisweb/pyramid/storage-summary")
-def storage(request: Request):
+def storage(request: Request) -> dict:
     request.require_administrator()
 
     if not request.env.component(CoreComponent).options["storage.enabled"]:
         raise NotConfigured
 
-    return dict(
-        title=gettext("Storage"),
-    )
+    return {
+        "title": gettext("Storage"),
+    }
 
 
 @react_renderer("@nextgisweb/pyramid/backup-browse")
-def backup_browse(request: Request):
+def backup_browse(request: Request) -> dict:
     if not request.env.component(PyramidComponent).options["backup.download"]:
         raise HTTPNotFound()
 
     request.require_administrator()
     items = request.env.component(CoreComponent).get_backups()
 
-    return dict(
-        title=gettext("Backups"),
-        props=dict(items=items),
-    )
+    return {
+        "title": gettext("Backups"),
+        "props": {"items": items},
+    }
 
 
 @inject()
@@ -299,7 +303,7 @@ def backup_download(
     *,
     comp: PyramidComponent = inject.arg(),
     core: CoreComponent = inject.arg(),
-):
+) -> FileResponse:
     if not comp.options["backup.download"]:
         raise HTTPNotFound()
 
@@ -310,63 +314,63 @@ def backup_download(
 
 
 @react_renderer("@nextgisweb/pyramid/cors-settings")
-def cors(request: Request):
+def cors(request: Request) -> dict:
     request.user.require_permission(any, *permission.cors)
-    return dict(
-        title=gettext("Cross-origin resource sharing (CORS)"),
-        props=dict(readonly=not request.user.has_permission(permission.cors_manage)),
-    )
+    return {
+        "title": gettext("Cross-origin resource sharing (CORS)"),
+        "props": {"readonly": not request.user.has_permission(permission.cors_manage)},
+    }
 
 
 @react_renderer("@nextgisweb/pyramid/custom-css-form")
-def custom_css(request: Request):
+def custom_css(request: Request) -> dict:
     request.require_administrator()
-    return dict(
-        title=gettext("Custom CSS"),
-    )
+    return {
+        "title": gettext("Custom CSS"),
+    }
 
 
 @react_renderer("@nextgisweb/pyramid/logo-form")
-def cp_logo(request: Request):
+def cp_logo(request: Request) -> dict:
     request.require_administrator()
-    return dict(
-        title=gettext("Custom logo"),
-    )
+    return {
+        "title": gettext("Custom logo"),
+    }
 
 
 @react_renderer("@nextgisweb/pyramid/system-name-form")
-def system_name(request: Request):
+def system_name(request: Request) -> dict:
     request.require_administrator()
-    return dict(
-        title=gettext("Web GIS name"),
-    )
+    return {
+        "title": gettext("Web GIS name"),
+    }
 
 
 @react_renderer("@nextgisweb/pyramid/home-path")
-def home_path(request: Request):
+def home_path(request: Request) -> dict:
     request.require_administrator()
-    return dict(
-        title=gettext("Home path"),
-    )
+    return {
+        "title": gettext("Home path"),
+    }
 
 
 @react_renderer("@nextgisweb/pyramid/metrics")
-def metrics(request: Request):
+def metrics(request: Request) -> dict:
     request.require_administrator()
-    return dict(
-        title=gettext("Metrics and analytics"),
-    )
+    return {
+        "title": gettext("Metrics and analytics"),
+    }
 
 
-def test_request(request: Request):
+def test_request(request: Request) -> Response:
     return HTTPNoContent()  # Just do nothing if isn't mocked
 
 
-def test_request_view(request: Request):
+def test_request_view(request: Request) -> Response:
     return test_request(request)
 
 
-def test_exception_handled(request: Request):
+def test_exception_handled(request: Request) -> None:
     class HandledTestException(UserException):
         title = "Title"
         message = "Message"
@@ -376,14 +380,14 @@ def test_exception_handled(request: Request):
     raise HandledTestException()
 
 
-def test_exception_unhandled(request: Request):
+def test_exception_unhandled(request: Request) -> None:
     class UnhandledTestException(Exception):
         pass
 
     raise UnhandledTestException()
 
 
-def test_exception_transaction(request: Request):
+def test_exception_transaction(request: Request) -> None:
     request.user
 
     try:
@@ -395,11 +399,11 @@ def test_exception_transaction(request: Request):
 
 
 @viewargs(renderer="mako")
-def test_exception_template(request: Request):
-    return dict()
+def test_exception_template(request: Request) -> dict:
+    return {}
 
 
-def test_timeout(request: Request):
+def test_timeout(request: Request) -> Response:
     duration = float(request.GET.get("t", "60"))
     interval = float(request.GET["i"]) if "i" in request.GET else None
     buffering = (request.GET["b"].lower() in ("true", "1", "yes")) if "b" in request.GET else None
@@ -407,7 +411,7 @@ def test_timeout(request: Request):
     start = utcnow_naive()
     finish = start + timedelta(seconds=duration)
 
-    def generator():
+    def generator() -> Generator[bytes]:
         idx = 0
         while True:
             time_to_sleep = (finish - utcnow_naive()).total_seconds()
@@ -559,7 +563,7 @@ def cs_lunkwill(comp: PyramidComponent, request: Request) -> PyramidLunkwillClie
     )
 
 
-def setup_pyramid(comp: PyramidComponent, config: Configurator):
+def setup_pyramid(comp: PyramidComponent, config: Configurator) -> None:
     env = comp.env
     core = comp.env.component(CoreComponent)
 
@@ -582,7 +586,7 @@ def setup_pyramid(comp: PyramidComponent, config: Configurator):
         exception.default_error_handler,
     )
 
-    def error_handler(*, exc: UserException, request: Request):
+    def error_handler(*, exc: UserException, request: Request) -> Response | None:
         for handler in error_handlers:
             result = handler(exc=exc, request=request)
             if result is not None:
@@ -602,7 +606,7 @@ def setup_pyramid(comp: PyramidComponent, config: Configurator):
     )
 
     @config.set_locale_negotiator
-    def locale_negotiator(request: Request):
+    def locale_negotiator(request: Request) -> str:
         # The previous implementation used user and session attributes, but it
         # caused too much ploblems as the locale negotiator could be invoked
         # from an error handler to localize an error message.
@@ -789,7 +793,7 @@ def setup_pyramid(comp: PyramidComponent, config: Configurator):
     )
 
 
-def _setup_static(comp: PyramidComponent, config: Configurator):
+def _setup_static(comp: PyramidComponent, config: Configurator) -> None:
     config.registry.settings["pyramid.static_map"] = StaticMap()
     config.add_route_predicate("static_source", StaticSourcePredicate)
 
@@ -829,7 +833,7 @@ def _setup_static(comp: PyramidComponent, config: Configurator):
         get=static_view,
     )
 
-    def static_url(request: Request, path=""):
+    def static_url(request: Request, path: str = "") -> str:
         return request.route_url(
             "pyramid.static",
             skey=comp.static_key,
@@ -838,7 +842,7 @@ def _setup_static(comp: PyramidComponent, config: Configurator):
 
     config.add_request_method(static_url, property=False)
 
-    def add_static_path(self, suffix, path):
+    def add_static_path(self: Configurator, suffix: str, path: Path) -> None:
         self.registry.settings["pyramid.static_map"].add(suffix, path)
         logger.debug("Static map: %s > %s", suffix, path.resolve())
 
@@ -869,7 +873,7 @@ def json_js(value: object, pretty: bool = False) -> Markup:
     return Markup(result.decode("utf-8"))
 
 
-def _m_gettext(_template_filename):
+def _m_gettext(_template_filename: str) -> dict | None:
     head = _template_filename
     comp_id = None
     while head:
@@ -897,7 +901,7 @@ def _m_gettext(_template_filename):
     }
 
 
-def _setup_pyramid_mako(comp: PyramidComponent, config: Configurator):
+def _setup_pyramid_mako(comp: PyramidComponent, config: Configurator) -> None:
     mako_imports = [
         "from markupsafe import Markup",
         "from nextgisweb.pyramid.view import json_js",
@@ -918,14 +922,14 @@ def _setup_pyramid_mako(comp: PyramidComponent, config: Configurator):
         "del _m, _m_gettext",
     ]
 
-    opts = dict(
-        filesystem_checks=comp.env.component(CoreComponent).debug,
-        default_filters=["h"],
-        imports=mako_imports,
-    )
+    opts = {
+        "filesystem_checks": comp.env.component(CoreComponent).debug,
+        "default_filters": ["h"],
+        "imports": mako_imports,
+    }
     config.add_renderer(".mako", renderer.Mako(opts))
 
-    def tr_subscriber(event) -> None:
+    def tr_subscriber(event: BeforeRender) -> None:
         """Add ``tr`` translation function to Mako templates."""
         if event["renderer_name"].endswith(".mako"):
             event["tr"] = event["request"].translate

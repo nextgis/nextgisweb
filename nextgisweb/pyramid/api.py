@@ -44,14 +44,17 @@ from .util import gensecret, restart_delayed
 LOGO_MAX_SIZE = 128 * (1 << 10)  # 128 KB
 
 
-SettingsComponentGap = (
-    str
-    if TYPE_CHECKING
-    else Annotated[
+if TYPE_CHECKING:
+    SettingsComponentGap = str
+    KindOfDataResponse = Struct
+    StorageResponse = Struct
+else:
+    SettingsComponentGap = Annotated[
         Gap("SettingsComponentGap", str),
         Meta(description="Component identity"),
     ]
-)
+    KindOfDataResponse = Gap("KindOfDataResponse", Struct)
+    StorageResponse = Gap("StorageResponse", Struct)
 
 SettingsResponseGap = Gap("SettingsResponseGap", Struct)
 
@@ -76,7 +79,7 @@ def settings(
     return client.evaluate(comp, request, struct_type=struct_type)
 
 
-def setup_pyramid_client_settings(comp: PyramidComponent, config: Configurator):
+def setup_pyramid_client_settings(comp: PyramidComponent, config: Configurator) -> None:
     struct_types = ClientSettingsStruct()
     for comp_id, comp_obj in comp.env.components.items():
         if comp_struct_type := client.struct_type(comp_obj):
@@ -148,7 +151,7 @@ def healthcheck(
     """Run healtchecks and return the result
 
     :returns: Health check results"""
-    result = HealthcheckResponse(success=True, component=dict())
+    result = HealthcheckResponse(success=True, component={})
     for comp, func in healthcheck_hook:
         cresult = func(comp)
         result.success = result.success and cresult["success"]
@@ -170,9 +173,6 @@ def statistics(request: Request) -> AsJSON[dict[str, dict[str, Any]]]:
     return result
 
 
-KindOfDataResponse = Struct if TYPE_CHECKING else Gap("KindOfDataResponse", Struct)
-
-
 def kind_of_data(request: Request) -> KindOfDataResponse:
     """Read available kinds of data schema
 
@@ -187,7 +187,7 @@ class StorageNotConfigured(NotConfigured):
 
 
 @inject()
-def require_storage_enabled(*, core: CoreComponent = inject.arg()):
+def require_storage_enabled(*, core: CoreComponent = inject.arg()) -> None:
     if not core.options["storage.enabled"]:
         raise StorageNotConfigured
 
@@ -219,9 +219,6 @@ def storage_estimate_post(request: Request) -> EmptyObject:
     require_storage_enabled()
 
     request.env.component(CoreComponent).start_estimation()
-
-
-StorageResponse = Struct if TYPE_CHECKING else Gap("StorageResponse", Struct)
 
 
 class StorageValue(Struct, kw_only=True):
@@ -345,7 +342,7 @@ class csetting:
     skey: tuple[str, str]
     ckey: bool | tuple[str, str]
 
-    registry: ClassVar[dict[str, dict[str, "csetting"]]] = dict()
+    registry: ClassVar[dict[str, dict[str, "csetting"]]] = {}
 
     def __init__(
         self,
@@ -359,7 +356,7 @@ class csetting:
         ckey: bool | tuple[str, str] | None = None,
         register: bool = True,
         stacklevel: int = 0,
-    ):
+    ) -> None:
         caller_module = module_from_stack(stacklevel)
         self.component = pkginfo.component_by_module(caller_module, required=True)
 
@@ -383,7 +380,7 @@ class csetting:
 
         if register:
             if (comp_items := self.registry.get(self.component)) is None:
-                self.registry[self.component] = comp_items = dict()
+                self.registry[self.component] = comp_items = {}
 
             assert self.name not in comp_items
             comp_items[self.name] = self
@@ -410,7 +407,7 @@ class csetting:
         return convert(value, self.gtype)
 
     @inject()
-    def setter(self, value: SValue | None, *, core: CoreComponent = inject.arg()):
+    def setter(self, value: SValue | None, *, core: CoreComponent = inject.arg()) -> None:
         if value is not None:
             value = self.normalize(value)
 
@@ -425,15 +422,15 @@ class csetting:
             core.settings_set(*cskey, gensecret(8))
 
 
-def setup_pyramid_csettings(comp: PyramidComponent, config: Configurator):
+def setup_pyramid_csettings(comp: PyramidComponent, config: Configurator) -> None:
     NoneDefault = Annotated[None, Meta(description="Resets the setting to its default value.")]
     fld_unset = lambda n, t: (n, t | UnsetType, UNSET)
     fld_reset = lambda n, t: (n, t | NoneDefault | UnsetType, UNSET)
 
-    rfields, ufields = list(), list()
-    getters, setters = dict(), dict()
-    read, write = dict(), dict()
-    get_parameters = list()
+    rfields, ufields = [], []
+    getters, setters = {}, {}
+    read, write = {}, {}
+    get_parameters = []
 
     for cid, stngs in csetting.registry.items():
         sitems = list(stngs.items())
@@ -460,6 +457,7 @@ def setup_pyramid_csettings(comp: PyramidComponent, config: Configurator):
         write[cid] = {k: v.write for k, v in sitems}
 
         cslit = make_literal(("all", *stngs))
+        # ty: ignore[invalid-type-form]
         cstype = Annotated[
             list[Annotated[cslit, TSExport(f"{basename}CSetting", component=cid)]],
             Meta(description=f"{basename} component settings to read"),
@@ -473,8 +471,12 @@ def setup_pyramid_csettings(comp: PyramidComponent, config: Configurator):
             )
         )
 
-    CSettingsRead = Struct if TYPE_CHECKING else defstruct("CSettingsRead", rfields)
-    CSettingsUpdate = Struct if TYPE_CHECKING else defstruct("CSettingsUpdate", ufields)
+    if TYPE_CHECKING:
+        CSettingsRead = Struct
+        CSettingsUpdate = Struct
+    else:
+        CSettingsRead = defstruct("CSettingsRead", rfields)
+        CSettingsUpdate = defstruct("CSettingsUpdate", ufields)
 
     def get(request: Request, **kwargs) -> CSettingsRead:
         """Read component settings
@@ -484,7 +486,7 @@ def setup_pyramid_csettings(comp: PyramidComponent, config: Configurator):
         is_administrator = request.user.is_administrator
         require_permission = request.user.require_permission
 
-        sf = dict()
+        sf = {}
         for cid, attrs in kwargs.items():
             cgetters = getters[cid]
             cread = read[cid]
@@ -499,7 +501,7 @@ def setup_pyramid_csettings(comp: PyramidComponent, config: Configurator):
                 else:
                     attrs = list(cgetters)
 
-            av = dict()
+            av = {}
             for a in attrs:
                 if (ap := cread[a]) is None:
                     if not is_administrator:
@@ -552,12 +554,12 @@ def setup_pyramid_csettings(comp: PyramidComponent, config: Configurator):
 
 ORIGIN_RE = (
     r"^%(scheme)s(?:(\*\.)?(%(host)s\.)+(%(host)s)\.?|(%(host)s)|(%(ipv4)s))(:%(port)s)?\/?$"
-    % dict(
-        scheme=r"https?:\/\/",
-        host=r"[_a-z-][_a-z0-9-]*",
-        ipv4=r"((25[0-5]|(2[0-4]|1\d|[1-9]|)\d)\.?\b){4}",
-        port=r"([1-9]|[1-9]\d{1,3}|[1-5]\d{4}|6[0-4]\d{3}|65[0-4]\d{2}|655[0-2]\d|6553[0-5])",
-    )
+    % {
+        "scheme": r"https?:\/\/",
+        "host": r"[_a-z-][_a-z0-9-]*",
+        "ipv4": r"((25[0-5]|(2[0-4]|1\d|[1-9]|)\d)\.?\b){4}",
+        "port": r"([1-9]|[1-9]\d{1,3}|[1-5]\d{4}|6[0-4]\d{3}|65[0-4]\d{2}|655[0-2]\d|6553[0-5])",
+    }
 )
 
 AllowOrigin = Annotated[
@@ -580,14 +582,14 @@ AllowOrigin = Annotated[
 
 class allow_origin(csetting):
     vtype = AllowOrigin
-    default = list()
+    default = []
     read = cors_view
     write = cors_manage
     skey = (COMP_ID, "cors_allow_origin")
 
     def normalize(self, value: AllowOrigin) -> AllowOrigin | None:
         value = [itm.rstrip("/").lower() for itm in value]
-        result = list()
+        result = []
         for itm in value:
             norm = itm.rstrip("/").lower()
             norm = re.sub(r"^(http:\/\/.*):80$", lambda m: m.group(1), norm)
@@ -700,7 +702,7 @@ def preview_link_data(
         and request.context in DBSession
     ):
         if not request.context.has_permission(ResourceScope.read, request.user):
-            return dict(image=None, description=None)
+            return {"image": None, "description": None}
 
         social = request.context.social
         if social is not None:
@@ -718,12 +720,12 @@ def preview_link_data(
                 if social.preview_description is not None
                 else defaults["description"]
             )
-            return dict(image=image, description=description)
+            return {"image": image, "description": description}
 
     return defaults
 
 
-def setup_pyramid(comp: PyramidComponent, config: Configurator):
+def setup_pyramid(comp: PyramidComponent, config: Configurator) -> None:
     from . import api_cors
 
     config.include(api_cors)

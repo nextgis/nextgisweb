@@ -4,6 +4,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final
 
+from pyramid.config.predicates import PredicateInfo
 from pyramid.predicates import RequestMethodPredicate as BaseRequestMethodPredicate
 from pyramid.predicates import as_sorted_tuple
 
@@ -17,18 +18,18 @@ if TYPE_CHECKING:
 
 
 class MetaPredicateBase:
-    def text(self):
+    def text(self) -> str:
         return "meta"
 
     phash = text
 
-    def __call__(self, context, request: Request):
+    def __call__(self, context: dict, request: Request) -> bool:
         return True
 
     @classmethod
-    def as_predicate(cls):
+    def as_predicate(cls) -> Any:
         class Predicate(cls if not TYPE_CHECKING else MetaPredicateBase):
-            def __new__(bcls, value, config):
+            def __new__[T: RouteMeta](bcls: type, value: T, config: PredicateInfo) -> T:
                 return value
 
         Predicate.__name__ = cls.__name__ + "Predicate"
@@ -46,7 +47,7 @@ class RouteMeta(MetaPredicateBase):
     path_params: Mapping[str, PathParam]
     path_decoders: Sequence[tuple[str, Callable[[str], Any]]]
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         self.is_api: Final = self.itemplate.startswith("/api/")
 
 
@@ -65,19 +66,19 @@ class ViewMeta(MetaPredicateBase):
 
 
 class ErrorRendererPredicate:
-    def __init__(self, val, config):
+    def __init__(self, val: Any, config: PredicateInfo) -> None:
         self.val = val
 
-    def text(self):
+    def text(self) -> str:
         return "error_renderer"
 
     phash = __repr__ = text
 
-    def __call__(self, context, request: Request):
+    def __call__(self, context: dict, request: Request) -> bool:
         return True
 
 
 class RequestMethodPredicate(BaseRequestMethodPredicate):
-    def __init__(self, val, config):
+    def __init__(self, val: Any, config: PredicateInfo) -> None:
         # GET does not imply HEAD as Pyramid does
         self.val = as_sorted_tuple(val)

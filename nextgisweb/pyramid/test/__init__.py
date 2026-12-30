@@ -87,7 +87,7 @@ class WebTestApp(BaseTestApp):
 
     @overload
     @deprecated("Only one positional argument 'url' is allowed.")
-    def get(self, url: Url, params, /, **kw: Unpack[KWStatus]) -> TestResponse: ...
+    def get(self, url: Url, params, /, **kw: Unpack[KWStatus]) -> TestResponse: ...  # ty: ignore[inconsistent-overload-implementation]
 
     @overload
     @deprecated("Use 'query' or 'data' keyword argument instead of 'params'.")
@@ -100,7 +100,7 @@ class WebTestApp(BaseTestApp):
 
     @overload
     @deprecated("Only one positional argument 'url' is allowed.")
-    def head(self, url: Url, params, /, **kw: Unpack[KWStatus]) -> TestResponse: ...
+    def head(self, url: Url, params, /, **kw: Unpack[KWStatus]) -> TestResponse: ...  # ty: ignore[inconsistent-overload-implementation]
 
     @overload
     @deprecated("Use 'query' or 'data' keyword argument instead of 'params'.")
@@ -113,7 +113,7 @@ class WebTestApp(BaseTestApp):
 
     @overload
     @deprecated("Only one positional argument 'url' is allowed.")
-    def options(self, url: Url, params, /, **kw: Unpack[KWStatus]) -> TestResponse: ...
+    def options(self, url: Url, params, /, **kw: Unpack[KWStatus]) -> TestResponse: ...  # ty: ignore[inconsistent-overload-implementation]
 
     @overload
     @deprecated("Use 'query' or 'data' keyword argument instead of 'params'.")
@@ -126,7 +126,7 @@ class WebTestApp(BaseTestApp):
 
     @overload
     @deprecated("Only one positional argument 'url' is allowed.")
-    def post(self, url: Url, params, /, **kw: Unpack[KWBodyStatus]) -> TestResponse: ...
+    def post(self, url: Url, params, /, **kw: Unpack[KWBodyStatus]) -> TestResponse: ...  # ty: ignore[inconsistent-overload-implementation]
 
     @overload
     @deprecated("Use 'query' or 'data' keyword argument instead of 'params'.")
@@ -143,7 +143,7 @@ class WebTestApp(BaseTestApp):
 
     @overload
     @deprecated("Only one positional argument 'url' is allowed.")
-    def put(self, url: Url, params, /, **kw: Unpack[KWBodyStatus]) -> TestResponse: ...
+    def put(self, url: Url, params, /, **kw: Unpack[KWBodyStatus]) -> TestResponse: ...  # ty: ignore[inconsistent-overload-implementation]
 
     @overload
     @deprecated("Use 'query' or 'data' keyword argument instead of 'params'.")
@@ -160,7 +160,7 @@ class WebTestApp(BaseTestApp):
 
     @overload
     @deprecated("Only one positional argument 'url' is allowed.")
-    def patch(self, url: Url, params, /, **kw: Unpack[KWBodyStatus]) -> TestResponse: ...
+    def patch(self, url: Url, params, /, **kw: Unpack[KWBodyStatus]) -> TestResponse: ...  # ty: ignore[inconsistent-overload-implementation]
 
     @overload
     @deprecated("Use 'query' or 'data' keyword argument instead of 'params'.")
@@ -177,7 +177,7 @@ class WebTestApp(BaseTestApp):
 
     @overload
     @deprecated("Only one positional argument 'url' is allowed.")
-    def delete(self, url: Url, params, /, **kw: Unpack[KWBodyStatus]) -> TestResponse: ...
+    def delete(self, url: Url, params, /, **kw: Unpack[KWBodyStatus]) -> TestResponse: ...  # ty: ignore[inconsistent-overload-implementation]
 
     @overload
     @deprecated("Use 'query' or 'data' keyword argument instead of 'params'.")
@@ -195,25 +195,25 @@ class WebTestApp(BaseTestApp):
         clone.prefix = url if url.startswith("/") else self._url_with_prefix(url)
         return clone
 
-    def get(self, url: Url = "", *args, **kw) -> TestResponse:  # ty: ignore[invalid-method-override]
+    def get(self, url: Url = "", *args, **kw) -> TestResponse:  # ty: ignore[incompatible-method-override]
         return self._meth("get", url, *args, **kw)
 
-    def head(self, url: Url = "", *args, **kw) -> TestResponse:  # ty: ignore[invalid-method-override]
+    def head(self, url: Url = "", *args, **kw) -> TestResponse:  # ty: ignore[incompatible-method-override]
         return self._meth("head", url, *args, **kw)
 
-    def options(self, url: Url = "", *args, **kw) -> TestResponse:  # ty: ignore[invalid-method-override]
+    def options(self, url: Url = "", *args, **kw) -> TestResponse:  # ty: ignore[incompatible-method-override]
         return self._meth("options", url, *args, **kw)
 
-    def post(self, url: Url = "", *args, **kw) -> TestResponse:  # ty: ignore[invalid-method-override]
+    def post(self, url: Url = "", *args, **kw) -> TestResponse:  # ty: ignore[incompatible-method-override]
         return self._meth("post", url, *args, **kw)
 
-    def put(self, url: Url = "", *args, **kw) -> TestResponse:  # ty: ignore[invalid-method-override]
+    def put(self, url: Url = "", *args, **kw) -> TestResponse:  # ty: ignore[incompatible-method-override]
         return self._meth("put", url, *args, **kw)
 
-    def patch(self, url: Url = "", *args, **kw) -> TestResponse:  # ty: ignore[invalid-method-override]
+    def patch(self, url: Url = "", *args, **kw) -> TestResponse:  # ty: ignore[incompatible-method-override]
         return self._meth("patch", url, *args, **kw)
 
-    def delete(self, url: Url = "", *args, **kw) -> TestResponse:  # ty: ignore[invalid-method-override]
+    def delete(self, url: Url = "", *args, **kw) -> TestResponse:  # ty: ignore[incompatible-method-override]
         return self._meth("delete", url, *args, **kw)
 
     # Helpers

@@ -44,7 +44,7 @@ LOGIN_JSENTRY = jsentry("@nextgisweb/auth/login-page")
 
 
 class UserFactory(ModelFactory):
-    def __call__(self, request: Request):
+    def __call__(self, request: Request) -> User:
         if request.matched_route.name == "auth.user.item" and request.method == "GET":
             model_id = request.path_param[self.key]
             try:
@@ -56,8 +56,8 @@ class UserFactory(ModelFactory):
         return super().__call__(request)
 
 
-user_factory = UserFactory(User, tdef=UserID)
-group_factory = ModelFactory(Group, tdef=GroupID)
+user_factory = UserFactory(User, tdef=UserID)  # ty: ignore[invalid-argument-type]
+group_factory = ModelFactory(Group, tdef=GroupID)  # ty: ignore[invalid-argument-type]
 
 
 @react_renderer("@nextgisweb/auth/login-page")

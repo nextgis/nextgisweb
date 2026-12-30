@@ -15,7 +15,7 @@ from .request import Request
 
 
 class StaticFileResponse(FileResponse):
-    def __init__(self, filename, *, cache=True, request: Request) -> None:
+    def __init__(self, filename: str, *, cache: bool = True, request: Request) -> None:
         from nextgisweb.pyramid import PyramidComponent
 
         content_type, _ = guess_type(filename)
@@ -48,13 +48,19 @@ class StaticFileResponse(FileResponse):
 
 
 class UnsafeFileResponse(FileResponse):
-    def __init__(self, source, *, request=None, **kwargs):
+    def __init__(self, source: Path | str, *, request: Request | None = None, **kwargs) -> None:
         super().__init__(source, request=request, **kwargs)
         self.headers["Content-Security-Policy"] = "sandbox"
 
 
 class ArchiveStreamResponse(Response):
-    def __init__(self, data: Iterable[tuple[str | Path, str]], *, filename=None, request: Request):
+    def __init__(
+        self,
+        data: Iterable[tuple[str | Path, str]],
+        *,
+        filename: str | None = None,
+        request: Request,
+    ) -> None:
         zs = zip_stream(data, compression=ZIP_DEFLATED)
         kw = {}
         if filename is not None:

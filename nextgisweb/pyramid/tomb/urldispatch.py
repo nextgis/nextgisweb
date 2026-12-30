@@ -25,7 +25,7 @@ class Route(BaseRoute):
     pregenerator: Callable | None
     meta: RouteMeta | None
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         self.match, self.generate = _compile_route(self.pattern)
 
 

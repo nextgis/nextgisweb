@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Generator, Iterable, Mapping
 from functools import wraps
 from inspect import signature, unwrap
 from sys import _getframe
@@ -14,8 +14,10 @@ from msgspec import ValidationError as MsgSpecValidationError
 from msgspec.inspect import IntType, Metadata, type_info
 from msgspec.json import Decoder
 from pyramid.config import Configurator as PyramidConfigurator
+from pyramid.config.views import ViewDeriverInfo
 from pyramid.exceptions import ConfigurationError
 from pyramid.interfaces import IRoutesMapper
+from pyramid.router import Router
 from typing_extensions import TypedDict
 
 from nextgisweb.env import gettext, gettextf
@@ -43,10 +45,10 @@ from .urldispatch import RoutesMapper
 from .util import ContextRequestViewMapper, push_stacklevel
 
 
-def _json_msgspec_factory(typedef):
+def _json_msgspec_factory[T](typedef: type[T]) -> Callable[[Request], T]:
     decoder = Decoder(typedef)
 
-    def _json_msgspec(request: Request):
+    def _json_msgspec(request: Request) -> T:
         try:
             return decoder.decode(request.body)
         except MsgSpecValidationError as exc:
@@ -100,9 +102,9 @@ def _convert_empty_object[T: object](value: T) -> T | EmptyObjectStruct:
     return value if value is not None else EmptyInstance
 
 
-def _describe_query_param_error(exc):
+def _describe_query_param_error(exc: QueryParamError) -> ValidationError:
     name = exc.name
-    data = dict(location=["query", exc.name])
+    data = {"location": ["query", exc.name]}
     if isinstance(exc, QueryParamRequired):
         title = gettext("Parameter required")
         message = gettextf("The '{}' query parameter is required.")(exc.name)
@@ -112,10 +114,10 @@ def _describe_query_param_error(exc):
     return ValidationError(title=title, message=message, data=data)
 
 
-def find_template(name, func=None, stack_level=1):
+def find_template(name: str, func: Callable | None = None, stack_level: int = 1) -> str:
     if func is not None:
 
-        def _traverse():
+        def _traverse() -> Generator[str]:
             f = func
             while f is not None:
                 yield f.__module__
@@ -148,13 +150,13 @@ def find_template(name, func=None, stack_level=1):
 PATH_TYPE_UNKNOWN = Annotated[str, Meta(description="Undocumented")]
 PATH_TYPES = dict[str, Any](
     # Basic types
-    str=Annotated[str, Meta(extra=dict(route_pattern=r"[^/]+"))],
-    any=Annotated[str, Meta(extra=dict(route_pattern=r".+"))],
-    int=Annotated[int, Meta(extra=dict(route_pattern=r"-?[0-9]+"))],
+    str=Annotated[str, Meta(extra={"route_pattern": r"[^/]+"})],
+    any=Annotated[str, Meta(extra={"route_pattern": r".+"})],
+    int=Annotated[int, Meta(extra={"route_pattern": r"-?[0-9]+"})],
     # Some useful types
-    uint=Annotated[int, Meta(ge=0, extra=dict(route_pattern=r"[0-9]+"))],
-    pint=Annotated[int, Meta(ge=1, extra=dict(route_pattern=r"0*[1-9][0-9]*"))],
-    urlsafe=Annotated[str, Meta(extra=dict(route_pattern=r"[A-Za-z0-9\-\._~]+"))],
+    uint=Annotated[int, Meta(ge=0, extra={"route_pattern": r"[0-9]+"})],
+    pint=Annotated[int, Meta(ge=1, extra={"route_pattern": r"0*[1-9][0-9]*"})],
+    urlsafe=Annotated[str, Meta(extra={"route_pattern": r"[A-Za-z0-9\-\._~]+"})],
 )
 
 
@@ -166,7 +168,7 @@ class Configurator(PyramidConfigurator):
     if TYPE_CHECKING:
         registry: Any
 
-    def setup_registry(self, *args, **kwargs):
+    def setup_registry(self, *args, **kwargs) -> None:  # noqa: ANN002
         assert len(args) == 0
 
         kwargs["request_factory"] = Request
@@ -178,10 +180,10 @@ class Configurator(PyramidConfigurator):
         self.add_view_deriver(ViewMetaDeriver(), name="view_meta")
         self.set_execution_policy(self._execution_policy)
 
-    def add_default_tweens(self):
+    def add_default_tweens(self) -> None:
         pass  # Skip pyramid.tweens.excview_tween_factory registration
 
-    def add_default_route_predicates(self):
+    def add_default_route_predicates(self) -> None:
         import pyramid.predicates as pp
 
         self.add_route_predicate("route_meta", RouteMeta.as_predicate())
@@ -200,7 +202,7 @@ class Configurator(PyramidConfigurator):
         self.add_route_predicate("custom", pp.CustomPredicate)
         self.add_route_predicate("traverse", pp.TraversePredicate)
 
-    def add_default_view_predicates(self):
+    def add_default_view_predicates(self) -> None:
         import pyramid.predicates as pp
 
         self.add_view_predicate("request_method", RequestMethodPredicate)
@@ -282,7 +284,7 @@ class Configurator(PyramidConfigurator):
 
             if type_or_regexp:
                 if pdef := PATH_TYPES.get(type_or_regexp):
-                    # ty: ignore[unresolved-attribute]
+                    # ty: ignore[missing-attribute]
                     mpattern = type_info(pdef).extra["route_pattern"]
                 else:
                     mpattern = type_or_regexp
@@ -350,7 +352,7 @@ class Configurator(PyramidConfigurator):
         openapi: bool = True,
         deprecated: bool = False,
         **kw: Unpack[_AddViewKW],
-    ):
+    ) -> None:
         assert view is not None, "View function must be provided"
         assert route_name is not None, "Route name must be provided"
 
@@ -484,7 +486,7 @@ class Configurator(PyramidConfigurator):
 
         super().add_view(view=view, **kwargs)
 
-    def commit(self):
+    def commit(self) -> None:
         from .inspect import iter_routes
 
         super().commit()
@@ -520,7 +522,7 @@ class Configurator(PyramidConfigurator):
 
                 methods.add(view.method)
 
-    def _pattern_from_type(self, tdef):
+    def _pattern_from_type(self, tdef: Any) -> str:
         tinfo = type_info(tdef)
         titype = tinfo.type if isinstance(tinfo, Metadata) else tinfo
         if (
@@ -543,7 +545,7 @@ class Configurator(PyramidConfigurator):
         else:
             raise ValueError("Type or pattern required")
 
-    def _execution_policy(self, environ, router):
+    def _execution_policy(self, environ: dict, router: Router) -> Response:
         with router.request_context(environ) as request:
             try:
                 getattr(request, "path_info")
@@ -557,7 +559,9 @@ class Configurator(PyramidConfigurator):
 
 
 class ConfiguratorRouteHelper:
-    def __init__(self, config: Configurator, name: str, *, deprecated: bool, openapi: bool):
+    def __init__(
+        self, config: Configurator, name: str, *, deprecated: bool, openapi: bool
+    ) -> None:
         self.name: Final = name
         self.config: Final = config
         self.deprecated: Final = deprecated
@@ -624,5 +628,5 @@ class ViewMetaDeriver:
 
     options = ("view_meta",)
 
-    def __call__(self, view, info):
+    def __call__[T: Callable](self, view: T, info: ViewDeriverInfo) -> T:
         return view

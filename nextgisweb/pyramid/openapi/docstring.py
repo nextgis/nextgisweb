@@ -1,3 +1,5 @@
+from collections.abc import Callable
+
 from docstring_parser import parse
 
 
@@ -7,7 +9,7 @@ class Docstring:
     returns: str | None = None
     params: dict[str, str]
 
-    def __init__(self, func):
+    def __init__(self, func: Callable) -> None:
         doc = func.__doc__
         if doc:
             parsed = parse(doc)
@@ -19,4 +21,4 @@ class Docstring:
                 p.arg_name: p.description for p in parsed.params if p.description is not None
             }
         else:
-            self.params = dict()
+            self.params = {}

@@ -1,4 +1,6 @@
+from collections.abc import Iterator
 from datetime import datetime
+from typing import Any
 
 import transaction
 from pyramid.interfaces import ISession
@@ -10,19 +12,19 @@ from nextgisweb.lib.datetime import utcnow_naive
 
 from .component import PyramidComponent
 from .model import Session, SessionStore
-from .tomb import Request
+from .tomb import Request, Response
 from .util import datetime_to_unix, gensecret
 
 
 @implementer(ISession)
-class WebSession(dict):
-    def __init__(self, request: Request):
+class WebSession[V: Any](dict[str, V]):
+    def __init__(self, request: Request) -> None:
         pyramid = request.env.component(PyramidComponent)
 
         self._refreshed = False
-        self._updated = list()
+        self._updated = []
         self._cleared = False
-        self._deleted = list()
+        self._deleted = []
         self._cookie_name = pyramid.options["session.cookie.name"]
         self._cookie_max_age = pyramid.options["session.cookie.max_age"]
         self._session_id = request.cookies.get(self._cookie_name)
@@ -44,7 +46,7 @@ class WebSession(dict):
             self.new = True
             self.created = datetime_to_unix(utcnow_naive())
 
-        def check_save(request: Request, response):
+        def check_save(request: Request, response: Response) -> None:
             update_cookie = False
 
             with transaction.manager:
@@ -67,7 +69,7 @@ class WebSession(dict):
                     if utcnow - self._last_activity > activity_delta:
                         DBSession.query(Session).filter_by(
                             id=self._session_id, last_activity=self._last_activity
-                        ).update(dict(last_activity=utcnow))
+                        ).update({"last_activity": utcnow})
                         update_cookie = True
 
                 if len(self._updated) > 0:
@@ -100,25 +102,25 @@ class WebSession(dict):
         request.add_response_callback(check_save)
 
     @staticmethod
-    def cookie_settings(request: Request):
+    def cookie_settings(request: Request) -> dict:
         is_https = request.scheme == "https"
-        return dict(
-            path="/",
-            domain=None,
-            httponly=True,
-            samesite="None" if is_https else "Lax",
-            secure=is_https,
-        )
+        return {
+            "path": "/",
+            "domain": None,
+            "httponly": True,
+            "samesite": "None" if is_https else "Lax",
+            "secure": is_https,
+        }
 
     @property
-    def id(self):
+    def id(self) -> str | None:
         return self._session_id
 
     @property
-    def _keys(self):
+    def _keys(self) -> Any:
         return super().keys()
 
-    def _refresh_all(self):
+    def _refresh_all(self) -> None:
         if self._session_id is None or self._refreshed:
             return
         for kv in SessionStore.filter(
@@ -127,7 +129,7 @@ class WebSession(dict):
             self[kv.key] = kv.value
         self._refreshed = True
 
-    def _refresh(self, key):
+    def _refresh(self, key: str) -> None:
         if self._session_id is None or self._refreshed or key in self._keys:
             return
         if key not in self._deleted:
@@ -139,79 +141,79 @@ class WebSession(dict):
 
     # ISession
 
-    def flash(self, msg, queue="", allow_duplicate=True):
+    def flash(self, msg: str, queue: str = "", allow_duplicate: bool = True) -> None:
         raise NotImplementedError()
 
-    def pop_flash(self, queue=""):
+    def pop_flash(self, queue: str = "") -> None:
         raise NotImplementedError()
 
-    def peek_flash(self, queue=""):
+    def peek_flash(self, queue: str = "") -> None:
         raise NotImplementedError()
 
     # dict
 
-    def __contains__(self, key, *args, **kwargs):
+    def __contains__(self, key: Any) -> bool:
         self._refresh(key)
-        return super().__contains__(key, *args, **kwargs)
+        return super().__contains__(key)
 
-    def keys(self, *args, **kwargs):
+    def keys(self) -> Any:
         self._refresh_all()
-        return super().keys(*args, **kwargs)
+        return super().keys()
 
-    def values(self, *args, **kwargs):
+    def values(self) -> Any:
         self._refresh_all()
-        return super().values(*args, **kwargs)
+        return super().values()
 
-    def items(self, *args, **kwargs):
+    def items(self) -> Any:
         self._refresh_all()
-        return super().items(*args, **kwargs)
+        return super().items()
 
-    def __len__(self, *args, **kwargs):
+    def __len__(self) -> int:
         self._refresh_all()
-        return super().__len__(*args, **kwargs)
+        return super().__len__()
 
-    def __getitem__(self, key, *args, **kwargs):
+    def __getitem__(self, key: str) -> V:
         self._refresh(key)
-        return super().__getitem__(key, *args, **kwargs)
+        return super().__getitem__(key)
 
-    def get(self, key, *args, **kwargs):
+    def get(self, key: Any, *args, **kwargs) -> Any:  # noqa: ANN002
         self._refresh(key)
         return super().get(key, *args, **kwargs)
 
-    def __iter__(self, *args, **kwargs):
+    def __iter__(self) -> Iterator[str]:
         self._refresh_all()
-        return super().__iter__(*args, **kwargs)
+        return super().__iter__()
 
-    def __setitem__(self, key, value, *args, **kwargs):
+    def __setitem__(self, key: str, value: Any) -> None:
         if key not in self._updated:
             self._updated.append(key)
         if key in self._deleted:
             self._deleted.remove(key)
-        return super().__setitem__(key, value, *args, **kwargs)
+        return super().__setitem__(key, value)
 
-    def setdefault(self, *args, **kwargs):
+    def setdefault(self, *args, **kwargs) -> Any:  # noqa: ANN002
         raise NotImplementedError()
 
-    def update(self, *args, **kwargs):
+    def update(self, *args, **kwargs) -> None:  # noqa: ANN002
         raise NotImplementedError()
 
-    def __delitem__(self, key, *args, **kwargs):
+    def __delitem__(self, key: str) -> None:
         self._refresh(key)
         if key not in self._deleted:
             self._deleted.append(key)
         if key in self._updated:
             self._updated.remove(key)
-        return super().__delitem__(key, *args, **kwargs)
+        return super().__delitem__(key)
 
-    def pop(self, *args, **kwargs):
+    def pop(self, *args, **kwargs) -> Any:  # noqa: ANN002
         raise NotImplementedError()
 
-    def popitem(self, *args, **kwargs):
+    def popitem(self) -> tuple[str, V]:
         raise NotImplementedError()
 
-    def clear(self, *args, **kwargs):
+    def clear(self) -> None:
         del self._updated[:]
         del self._deleted[:]
         self._cleared = True
         self._refreshed = True
-        return super().clear(*args, **kwargs)
+        return super().clear()

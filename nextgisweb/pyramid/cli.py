@@ -16,7 +16,7 @@ def server(
     *,
     core: CoreComponent = inject.arg(),
     pyramid: PyramidComponent = inject.arg(),
-):
+) -> None:
     """Launch development-mode web server
 
     :param host: Address to bind (default: 0.0.0.0)
