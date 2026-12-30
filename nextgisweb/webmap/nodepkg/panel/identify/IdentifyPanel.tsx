@@ -185,7 +185,7 @@ const IdentifyPanel = observer<PanelPluginWidgetProps<IdentifyStore>>(
         sectionAccent={true}
         components={{
           prolog: PanelContainer.Unpadded,
-          content: PanelContainer.UnpaddedScrollArea,
+          content: PanelContainer.PaddedScrollArea,
           epilog: PanelContainer.Unpadded,
         }}
       >

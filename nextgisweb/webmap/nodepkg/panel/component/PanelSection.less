@@ -33,23 +33,25 @@
   }
 }
 
-.ngw-webmap-panel-padded > .ngw-webmap-panel-section {
-  margin-inline: -8px;
+.ngw-webmap-panel-padded {
+  .ngw-webmap-panel-section {
+    margin-inline: -8px;
 
-  &:first-child {
-    margin-block-start: -8px;
+    &:first-child {
+      margin-block-start: -8px;
 
-    & > .content:first-child {
-      margin-block-start: 4px;
+      & > .content:first-child {
+        margin-block-start: 4px;
+      }
     }
-  }
 
-  &:last-child {
-    margin-block-end: -8px;
-  }
+    &:last-child {
+      margin-block-end: -8px;
+    }
 
-  > .content {
-    margin-inline: 8px;
+    > .content {
+      margin-inline: 8px;
+    }
   }
 }
 
