@@ -12,6 +12,7 @@ import "./PhotoFeature.less";
 interface PhotoFeatureProps {
   layerId: number;
   feature: PhotoFeatureData;
+  tracked: boolean;
   style: CSSProperties;
   onFeatureHover?: (featureId: number | null) => void;
 }
@@ -19,6 +20,7 @@ interface PhotoFeatureProps {
 export function PhotoFeature({
   layerId,
   feature,
+  tracked,
   style,
   onFeatureHover,
 }: PhotoFeatureProps) {
@@ -33,6 +35,7 @@ export function PhotoFeature({
     <div
       className={classNames("ngw-webmap-photo-feature", {
         single: photos.length === 1,
+        tracked,
       })}
       style={style}
       onMouseEnter={() => onFeatureHover?.(featureId)}

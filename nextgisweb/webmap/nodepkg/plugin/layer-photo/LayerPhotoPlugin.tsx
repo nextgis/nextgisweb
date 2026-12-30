@@ -5,7 +5,7 @@ import { Space } from "@nextgisweb/gui/antd";
 import { gettext } from "@nextgisweb/pyramid/i18n";
 import { PhotoStore } from "@nextgisweb/webmap/photo/PhotoStore";
 import type { TreeLayerStore } from "@nextgisweb/webmap/store/tree-store/TreeItemStore";
-import type { PluginMenuItem, PluginState } from "@nextgisweb/webmap/type";
+import type { PluginMenuItem } from "@nextgisweb/webmap/type";
 import type { WebMapPhotoTabProps } from "@nextgisweb/webmap/webmap-photo-tab/WebMapPhotoTab";
 
 import { PluginBase } from "../PluginBase";
@@ -31,12 +31,6 @@ export class LayerPhotoPlugin extends PluginBase {
 
   renderMap = () => <PhotoChanges plugin={this} />;
 
-  getPluginState(nodeData: TreeLayerStore): PluginState<TreeLayerStore> {
-    const base = super.getPluginState(nodeData);
-    if (this.display.isMobile) return { ...base, enabled: false };
-    return base;
-  }
-
   getMenuItem(nodeData: TreeLayerStore): PluginMenuItem {
     const store = this.photoStore.getLayer({ layerId: nodeData.layerId });
     store.ensureHasPhotos();
@@ -59,6 +53,9 @@ export class LayerPhotoPlugin extends PluginBase {
 
   private openPhotoPanel(item: TreeLayerStore) {
     if (!item.isLayer()) return;
+    if (this.display.isMobile) {
+      this.display.panelManager.closePanel();
+    }
     const store = this.photoStore.getLayer({ layerId: item.layerId });
     this.display.tabsManager.addTab<WebMapPhotoTabProps>({
       key: `${item.layerId}:ph`,

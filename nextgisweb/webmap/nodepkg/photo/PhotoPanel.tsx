@@ -7,6 +7,7 @@ import type { CSSProperties } from "react";
 import { CentralLoading } from "@nextgisweb/gui/component";
 import { ErrorIcon } from "@nextgisweb/gui/icon";
 import { gettext } from "@nextgisweb/pyramid/i18n";
+import { useLayout } from "@nextgisweb/pyramid/layout/useLayout";
 
 import { PhotoFeature } from "./PhotoFeature";
 import type { PhotoLayerStore } from "./PhotoLayerStore";
@@ -41,6 +42,7 @@ const placeholders = {
 
 export const PhotoPanel = observer(
   ({ store, className, style, onFeatureHover }: PhotoPanelProps) => {
+    const { isMobile } = useLayout();
     const { error, visibleFeatures } = store;
     const features = visibleFeatures ?? [];
 
@@ -65,12 +67,54 @@ export const PhotoPanel = observer(
       paddingEnd: STRIP_GAP,
       overscan: 3,
     });
-    const trackWidth = virtualizer.getTotalSize();
+    const virtualItems = virtualizer.getVirtualItems();
+    const trackOnScroll = isMobile && !!onFeatureHover;
+    const [trackedId, setTrackedId] = useState<number | null>(null);
+    const markerX = Math.min(
+      STRIP_GAP + featureHeight / 2,
+      (virtualizer.scrollRect?.width ?? 0) / 2
+    );
+    let trackWidth = virtualizer.getTotalSize();
+    if (trackOnScroll && features.length > 1) {
+      const lastWidth = virtualizer.options.estimateSize(features.length - 1);
+      trackWidth += Math.max(
+        0,
+        (virtualizer.scrollRect?.width ?? 0) - lastWidth - 2 * STRIP_GAP
+      );
+    }
     const edges = useScrollEdges(strip, trackWidth);
 
     useLayoutEffect(() => {
       virtualizer.measure();
     }, [virtualizer, featureHeight, visibleFeatures]);
+
+    useLayoutEffect(() => {
+      if (!trackOnScroll || !strip || !markerX) {
+        setTrackedId(null);
+        return;
+      }
+      const update = () => {
+        const offset = strip.scrollLeft + markerX + STRIP_GAP / 2;
+        const item = virtualizer.getVirtualItemForOffset(offset);
+        setTrackedId(typeof item?.key === "number" ? item.key : null);
+      };
+      update();
+      strip.addEventListener("scroll", update);
+      return () => strip.removeEventListener("scroll", update);
+    }, [
+      strip,
+      markerX,
+      virtualizer,
+      featureHeight,
+      trackOnScroll,
+      visibleFeatures,
+    ]);
+
+    useEffect(() => {
+      if (!trackOnScroll) return;
+      onFeatureHover(trackedId);
+      return () => onFeatureHover(null);
+    }, [trackOnScroll, trackedId, onFeatureHover]);
 
     useEffect(() => {
       store.activate();
@@ -99,6 +143,9 @@ export const PhotoPanel = observer(
           } as CSSProperties
         }
       >
+        {trackOnScroll && strip && markerX > 0 && (
+          <div className="marker" style={{ left: markerX }} aria-hidden />
+        )}
         {placeholder ? (
           <div className="placeholder">
             <placeholder.Icon />
@@ -120,17 +167,16 @@ export const PhotoPanel = observer(
                 strip.scrollLeft -= e.movementX;
               }}
             >
-              {virtualizer
-                .getVirtualItems()
-                .map(({ key, index, start, size }) => (
-                  <PhotoFeature
-                    key={key}
-                    layerId={store.layerId}
-                    feature={features[index]}
-                    style={{ left: start, width: size, height: featureHeight }}
-                    onFeatureHover={onFeatureHover}
-                  />
-                ))}
+              {virtualItems.map(({ key, index, start, size }) => (
+                <PhotoFeature
+                  key={key}
+                  layerId={store.layerId}
+                  feature={features[index]}
+                  tracked={trackOnScroll && key === trackedId}
+                  style={{ left: start, width: size, height: featureHeight }}
+                  onFeatureHover={isMobile ? undefined : onFeatureHover}
+                />
+              ))}
             </div>
           </div>
         )}
