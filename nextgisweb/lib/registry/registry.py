@@ -64,7 +64,7 @@ def _registry[T](cls: T, regcls: type[ListRegistry[T]] | type[DictRegistry[T]]) 
 
     original_init_subclass = cls.__dict__.get("__init_subclass__")
 
-    def _patched_init_subclass(subcls, **kwargs) -> None:
+    def _patched_init_subclass(subcls, **kwargs) -> None:  # noqa: ANN001, ANN003
         if original_init_subclass is None:
             # ty: ignore[invalid-super-argument]
             super(cls, subcls).__init_subclass__(**kwargs)

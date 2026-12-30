@@ -39,7 +39,7 @@ class MigrationHeaderRaw(Struct, kw_only=True, forbid_unknown_fields=True):
         for d in self.dependencies:
             if isinstance(d, str):
                 d = ("this", d)
-            ds = tuple()
+            ds = ()
             for r in d:
                 if r == "this":
                     r = "{}=={}".format(migration.component, migration.revision)
@@ -75,7 +75,7 @@ def _format_header_json(meta: dict, direction: Literal["forward", "rewind"]) -> 
         case _:
             raise ValueError
 
-    lines = list()
+    lines = []
     for group in groups:
         line_kv = {}
         for k in (group,) if isinstance(group, str) else group:
@@ -185,7 +185,7 @@ class SQLScriptMigration(Migration):
     def template(cls, path, revision, forward=True, rewind=True, **meta):
         meta["revision"] = revision
 
-        outfiles = list()
+        outfiles = []
         message = meta.get("message")
         basename = revision + ("-" + _slugify(message) if message else "")
 
@@ -237,8 +237,8 @@ class SQLScriptMigration(Migration):
 
 class Registry:
     def __init__(self):
-        self._all_migrations = dict()
-        self._by_component = dict()
+        self._all_migrations = {}
+        self._by_component = {}
         self._validated = False
 
     def add(self, migration):
@@ -247,7 +247,7 @@ class Registry:
         assert migration.key not in self._all_migrations
         self._all_migrations[migration.key] = migration
 
-        cmigs = self._by_component.setdefault(migration.component, dict())
+        cmigs = self._by_component.setdefault(migration.component, {})
         assert migration.key not in cmigs
         cmigs[migration.key] = migration
 
@@ -258,7 +258,7 @@ class Registry:
 
         for e, d in migration.dependencies:
             if d.revision == REVID_ZERO:
-                dmigs = self._by_component.setdefault(d.component, dict())
+                dmigs = self._by_component.setdefault(d.component, {})
                 if MigrationKey(d.component, REVID_ZERO) not in dmigs:
                     self.add(InitialMigration(d.component))
 

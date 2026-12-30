@@ -1,6 +1,8 @@
+from collections.abc import Callable
 from functools import partial
 from logging import Logger, getLogger
 from sys import _getframe
+from typing import Any
 
 __all__ = ["DO_NOT_USE_WILDCARD_IMPORT"]
 
@@ -11,7 +13,7 @@ logger_unknown = getLogger("nextgisweb.unknown")
 logger_this = getLogger(__name__)
 
 
-def __getattr__(attr):
+def __getattr__(attr: str) -> Logger:
     if attr == "logger":
         frame = _getframe(1)
 
@@ -39,13 +41,13 @@ def __getattr__(attr):
 class LazyStr:
     __slots__ = ("_value", "_fn")
 
-    def __init__(self, value, func):
+    def __init__[T: Any](self, value: T, func: Callable[[T], str]) -> None:
         self._value = value
         self._fn = func
 
-    def __str__(self):
+    def __str__(self) -> str:
         return self._fn(self._value)
 
 
-def lazy_str(func):
+def lazy_str[T: Any](func: Callable[[T], str]) -> Callable[[T], LazyStr]:
     return partial(LazyStr, func=func)

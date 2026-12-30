@@ -19,7 +19,7 @@ __all__ = [
 
 
 class FeatureGet(Protocol):
-    def __call__(self, feat: ogr.Feature, fidx: int) -> Any: ...
+    def __call__(self, feat: ogr.Feature, fidx: int) -> Any: ...  # noqa: ANN401
 
 
 FIELD_GETTER = dict[int, FeatureGet]()
@@ -57,7 +57,7 @@ def ogr_use_exceptions() -> Generator[None]:
         ogr.DontUseExceptions()
 
 
-def read_dataset(filename: str, **kw: Any) -> gdal.Dataset | None:
+def read_dataset(filename: str, **kw: Any) -> gdal.Dataset | None:  # noqa: ANN401
     vrt_layers = None
     source_filename = kw.pop("source_filename", None)
     allowed_drivers = kw.pop("allowed_drivers", ())

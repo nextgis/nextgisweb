@@ -95,11 +95,11 @@ def topological_sort(graph):
 class MigrationGraph:
     def __init__(self, registry, install_dependencies=None):
         self._install_dependencies = install_dependencies or {}
-        self._nodes = _nodes = dict()
-        self._ancestors = ancestors = dict()
-        self._descendants = descendants = dict()
+        self._nodes = _nodes = {}
+        self._ancestors = ancestors = {}
+        self._descendants = descendants = {}
         self._components = components = set()
-        self._dependencies = dependencies = dict()
+        self._dependencies = dependencies = {}
 
         for comp, migs in registry._by_component.items():
             components.add(comp)
@@ -195,31 +195,29 @@ class MigrationGraph:
 
         for component in self._components:
             if install:
-                icond = {
-                    key: False
-                    for key in (
-                        self.select("head", component=component)
-                        | self.select("tail", component=component)
-                    )
-                }
+                icond = dict.fromkeys(
+                    self.select("head", component=component)
+                    | self.select("tail", component=component),
+                    False,
+                )
                 for depcomp in self._install_dependencies.get(component, ()):
-                    icond.update({key: True for key in self.select("head", component=depcomp)})
+                    icond.update(dict.fromkeys(self.select("head", component=depcomp), True))
                 result.append(
                     InstallOperation(
                         icond,
-                        {k: True for k in self.select("all", component=component)},
+                        dict.fromkeys(self.select("all", component=component), True),
                         component,
                     )
                 )
             if uninstall:
-                ucond = {key: True for key in self.select("head", component=component)}
+                ucond = dict.fromkeys(self.select("head", component=component), True)
                 for k, v in self._install_dependencies.items():
                     if component in v:
-                        ucond.update({key: False for key in self.select("tail", component=k)})
+                        ucond.update(dict.fromkeys(self.select("tail", component=k), False))
                 result.append(
                     UninstallOperation(
                         ucond,
-                        {k: False for k in self.select("all", component=component)},
+                        dict.fromkeys(self.select("all", component=component), False),
                         component,
                     )
                 )
@@ -313,8 +311,8 @@ class OperationGraph:
         return sops
 
     def to_dot(self, fstate, tstate):
-        skeys = dict()
-        okeys = dict()
+        skeys = {}
+        okeys = {}
         for op in self.operations:
             okeys[op] = len(okeys) + 1
             for k in op.condition:
@@ -355,7 +353,7 @@ class OperationGraph:
             )
 
         for o in self.operations:
-            tmp = list()
+            tmp = []
             fwd = not getattr(o, "gvinv", False)
             gvcolor = getattr(o, "gvcolor", "green" if fwd else "red")
             tmp.append(
@@ -366,7 +364,7 @@ class OperationGraph:
 
             for ck, cv in o.action.items():
                 link = ("O{}".format(okeys[o]), "S{}:{}".format(skeys[ck], "T" if cv else "F"))
-                lopts = list()
+                lopts = []
                 if not fwd:
                     link = (link[1], link[0])
                     lopts.append("dir=back")
@@ -374,7 +372,7 @@ class OperationGraph:
 
             for ck, cv in o.condition.items():
                 link = ("S{0}:{1}".format(skeys[ck], "T" if cv else "F"), "O{}".format(okeys[o]))
-                lopts = list()
+                lopts = []
                 if not fwd:
                     link = (link[1], link[0])
                     lopts.append("dir=back")
