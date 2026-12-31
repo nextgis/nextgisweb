@@ -3,7 +3,6 @@ from __future__ import annotations
 import re
 from collections.abc import Generator, Sequence
 from datetime import datetime, time
-from itertools import count
 from textwrap import indent
 from types import UnionType
 from typing import (
@@ -11,6 +10,7 @@ from typing import (
     Any,
     Literal,
     Protocol,
+    TypeAliasType,
     Union,
     cast,
     get_args,
@@ -47,7 +47,6 @@ class TSGenerator:
     types: dict[Any, TSType]
 
     def __init__(self) -> None:
-        self.counter = count(0)
         self.types = {}
         self.modules = {}
 
@@ -82,10 +81,12 @@ class TSGenerator:
 
     def translate(self, otype: Any) -> TSType:  # noqa: ANN401
         defaults: Any = {"generator": self, "type": otype}
-        if supertype := getattr(otype, "__supertype__", None):
+        while supertype := getattr(otype, "__supertype__", None):
             otype = supertype
 
-        if otype is UnsetType:
+        if isinstance(otype, TypeAliasType):
+            result = TSAlias(arg=otype.__value__, **defaults)
+        elif otype is UnsetType:
             result = TSPrimitive(keyword="never", **defaults)
         elif otype is NoneType:
             result = TSPrimitive(keyword="null", **defaults)
@@ -114,7 +115,11 @@ class TSGenerator:
                 comment = None if origin is list else origin.__name__
                 result = TSList(arg=get_args(otype)[0], comment=comment, **defaults)
             elif origin is tuple:
-                result = TSTuple(args=get_args(otype), **defaults)
+                args = get_args(otype)
+                if len(args) == 2 and args[1] is Ellipsis:
+                    result = TSList(arg=args[0], **defaults)
+                else:
+                    result = TSTuple(args=args, **defaults)
             elif origin is dict:
                 result = TSMapping(args=get_args(otype), **defaults)
             elif origin is Literal:
@@ -124,18 +129,18 @@ class TSGenerator:
         return result
 
     def register(self, ts: TSType) -> None:
+        assert ts.type not in self.types, f"Type already registered: {ts.type}"
         self.types[ts.type] = ts
 
     def compile(self) -> Sequence[TSModuleCompiled]:
         return tuple(m.compile() for m in self.modules.values())
 
 
-class TSModule(Struct, kw_only=True, dict=True):
+class TSModule(Struct, kw_only=True, dict=True, eq=False):
     generator: TSGenerator
     name: ModuleName
 
     if TYPE_CHECKING:
-        unique: int = POST_INIT
         ns: str = POST_INIT
 
     imports: set[TSModule] = field(default_factory=set)
@@ -144,7 +149,6 @@ class TSModule(Struct, kw_only=True, dict=True):
     code: str | None = None
 
     def __post_init__(self) -> None:
-        self.unique = next(self.generator.counter)
         ns = self.name.lower()
         ns = re.sub(r"^@nextgisweb/", "", ns)
         ns = re.sub(r"^([^/]+)/type/api$", r"\1", ns)
@@ -153,8 +157,14 @@ class TSModule(Struct, kw_only=True, dict=True):
         assert re.fullmatch(r"\w[\w\d]*", ns)
         self.ns = f"_{ns}"
 
-    def __hash__(self) -> int:
-        return hash((id(self.generator), self.unique))
+    def lookup(self, name: TypeName) -> TSType | None:
+        for t in self.declared:
+            if t.name == name:
+                return t
+        for t, exported_name in self.exported:
+            if exported_name == name:
+                return t
+        return None
 
     def compile(self) -> TSModuleCompiled:
         declarations = ["export {};"]
@@ -183,7 +193,7 @@ class TSModuleCompiled(Protocol):
     code: str
 
 
-class TSType(Struct, kw_only=True, dict=True):
+class TSType(Struct, kw_only=True, dict=True, eq=False):
     generator: TSGenerator
     type: Any
 
@@ -193,29 +203,24 @@ class TSType(Struct, kw_only=True, dict=True):
 
     auto_export: bool = False
 
-    if TYPE_CHECKING:
-        unique: int = POST_INIT
-
     def __post_init__(self) -> None:
-        self.unique = next(self.generator.counter)
         self.generator.register(self)
         self.__tstype_init__()
 
     def __tstype_init__(self) -> None:
         pass
 
-    def __hash__(self) -> int:
-        return hash((id(self.generator), self.unique))
-
-    def add_export(self, value: tuple[ModuleName, TypeName]) -> None:
-        module = self.generator.module(value[0])
-        if self.module is None:
-            self.module, self.name = module, value[1]
+    def add_export(self, value: Export) -> None:
+        module_name, name = value
+        module = self.generator.module(module_name)
+        if (current := module.lookup(name)) is not None:
+            if current is not self:
+                raise ValueError(f"Export name '{name}' is already taken in '{module_name}'")
+        elif self.module is None:
+            self.module, self.name = module, name
             module.declared.append(self)
-        elif value != (self.module.name, self.name):
-            item = (self, value[1])
-            if item not in self.module.exported:
-                self.module.exported.append(item)
+        else:
+            module.exported.append((self, name))
 
     def render(self, module: TSModule) -> str:
         if self.module is None or isinstance(self, TSPrimitive):
@@ -229,7 +234,7 @@ class TSType(Struct, kw_only=True, dict=True):
 
     def reference(self, module: TSModule) -> str:
         assert self.module is not None and self.name is not None
-        if module == self.module:
+        if module is self.module:
             return self.name
         else:
             module.imports.add(self.module)
@@ -243,33 +248,40 @@ class TSPrimitive(TSType, kw_only=True):
         return self.keyword
 
 
+class TSAlias(TSType, kw_only=True):
+    arg: Any
+    auto_export = True
+
+    if TYPE_CHECKING:
+        item: TSType = POST_INIT
+
+    def __tstype_init__(self) -> None:
+        super().__tstype_init__()
+        self.item = self.generator.add(self.arg)
+
+    def inline(self, module: TSModule) -> str:
+        return self.item.render(module)
+
+
 class TSUnion(TSType, kw_only=True):
     args: Sequence[Any]
 
     if TYPE_CHECKING:
         items: tuple[TSType, ...] = POST_INIT
-        undefided_excluded: TSType | None = POST_INIT
+        undefined_excluded: TSType | None = POST_INIT
 
     def __tstype_init__(self) -> None:
         super().__tstype_init__()
         self.items = tuple(self.generator.add(i) for i in unique_everseen(self.args))
-        args_defined = tuple(a for a in self.args if (unannotate(a) is not UnsetType))
-        if len(self.args) != len(args_defined):
-            if len(args_defined) > 1:
-                dtype = make_union(args_defined)
-                self.undefided_excluded = TSUnion(
-                    args=args_defined,
-                    type=dtype,
-                    generator=self.generator,
-                )
-            else:
-                for itm in self.items:
-                    if itm.type is not UnsetType:
-                        self.undefided_excluded = itm
-                        break
-                assert self.undefided_excluded is not UNSET
+        args_defined = tuple(a for a in self.args if unannotate(a) is not UnsetType)
+        if len(args_defined) == len(self.args):
+            self.undefined_excluded = None
+        elif not args_defined:
+            self.undefined_excluded = self.generator.add(UnsetType)
         else:
-            self.undefided_excluded = None
+            self.undefined_excluded = self.generator.add(
+                make_union(args_defined) if len(args_defined) > 1 else args_defined[0]
+            )
 
     def inline(self, module: TSModule) -> str:
         return " | ".join(ts.render(module) for ts in self.items)
@@ -346,7 +358,7 @@ class TSStruct(TSType, kw_only=True):
                 continue
 
             ts, undefined = self.generator.add(v), False
-            if isinstance(ts, TSUnion) and (ts_undefined := ts.undefided_excluded) is not None:
+            if isinstance(ts, TSUnion) and (ts_undefined := ts.undefined_excluded) is not None:
                 ts, undefined = ts_undefined, True
 
             fields.append(TSStructField(k, ts, undefined))
@@ -361,7 +373,8 @@ class TSStruct(TSType, kw_only=True):
             self.tag = None
 
     def inline(self, module: TSModule) -> str:
-        quote = any((not IDENT_RE.fullmatch(f.name) or f.name in KEYWORDS) for f in self.fields)
+        names = [f.name for f in self.fields] + ([self.tag[0]] if self.tag else [])
+        quote = any((not IDENT_RE.fullmatch(n) or n in KEYWORDS) for n in names)
         quote = (lambda v: dumps(v)) if quote else (lambda v: v)
         parts = [f"{quote(self.tag[0])}: {dumps(self.tag[1])}"] if self.tag else []
         for fld in self.fields:
