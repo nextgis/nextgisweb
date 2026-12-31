@@ -188,7 +188,11 @@ def openapi_json(request: Request) -> JSONType:
     return openapi(request.registry.introspector)
 
 
-def openapi_json_test(request: Request) -> JSONType:
+@inject()
+def openapi_json_test(request: Request, *, core: CoreComponent = inject.arg()) -> JSONType:
+    if not core.debug:
+        raise HTTPNotFound()
+
     from .test.test_openapi import config
 
     return openapi(config.registry.introspector, prefix="/")
