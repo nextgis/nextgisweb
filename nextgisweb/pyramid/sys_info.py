@@ -19,3 +19,6 @@ def sys_info(comp: PyramidComponent) -> SysInfoResult:
 
     lunkwill = comp.options["lunkwill.enabled"]
     yield ("Lunkwill", gettext("Enabled") if lunkwill else gettext("Disabled"))
+
+    hmux = comp.options["lunkwill.hmux"]
+    yield ("HMUX", gettext("Enabled") if hmux else gettext("Disabled"))
