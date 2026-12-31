@@ -46,6 +46,7 @@
     "rspack-plugin-svg-sprite": "1.6.2",
     "svgo-loader": "~5.0.0",
     "tmp": "^0.2.3",
+    "ts-checker-rspack-plugin": "^1.6.2",
     "typescript": "6.0.3",
     "typescript-eslint": "~8.73.0"
   },

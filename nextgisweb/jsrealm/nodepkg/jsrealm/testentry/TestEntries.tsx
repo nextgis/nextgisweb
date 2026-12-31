@@ -28,7 +28,6 @@ export function TestEntries() {
 
         url: `/testentry/${p.identity}`,
         selected: false,
-        target: '"_self"',
       });
     }
     setItems(newItems);

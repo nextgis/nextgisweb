@@ -20,19 +20,25 @@ const doctrine = require("doctrine") as {
   ): { tags: DoctrineTag[] };
 };
 
-const extractRegexp = /\/\*\*.*(?:\*\/$|$(?:\s*\*\s?.*$)*\s*\*\/)/m;
-
 export default function tagParser(fn: string): ParsedEntry | undefined {
   const body = fs.readFileSync(fn, "utf8");
-  const match = extractRegexp.exec(body);
-  if (match) {
-    const jsdoc = match[0];
-    const payload = doctrine.parse(jsdoc, {
+
+  // Tags are only recognized in the comments preceding any code. The sticky
+  // flag stops matching at the first character which isn't a comment.
+  const headerComment = /\s*(\/\/.*|\/\*[\s\S]*?\*\/)/y;
+
+  let match;
+  while ((match = headerComment.exec(body))) {
+    const comment = match[1];
+    if (!comment.startsWith("/**")) continue;
+
+    const payload = doctrine.parse(comment, {
       unwrap: true,
       tags: ["entrypoint", "testentry", "registry", "plugin"],
     });
-    for (const { title: type, description: value } of payload.tags) {
+    for (const { title: type, description } of payload.tags) {
       const result: ParsedEntry = { type };
+      const value = description?.split("\n")[0].trim();
       if (value) result[type] = value;
       return result;
     }

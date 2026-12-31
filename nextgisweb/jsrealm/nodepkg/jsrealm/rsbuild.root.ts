@@ -86,6 +86,7 @@ export default defineConfig(async (): Promise<RsbuildConfig> => {
         port: 25784,
         path: "/_rspack/rsbuild-hmr",
       },
+      browserLogs: { stackTrace: "full" },
     },
     plugins: [
       pluginEslint({
