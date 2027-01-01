@@ -7,7 +7,8 @@ from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import timedelta
 from functools import lru_cache
-from hashlib import sha512
+from hashlib import sha256
+from hmac import digest as hmac_digest
 from secrets import token_hex
 from typing import TYPE_CHECKING
 from urllib.parse import urlencode
@@ -16,7 +17,6 @@ import requests
 import sqlalchemy as sa
 import transaction
 import zope.event
-from passlib.hash import sha256_crypt  # ty: ignore[missing-module-member]
 from pyramid.threadlocal import get_current_request
 from requests.exceptions import ConnectionError, InvalidJSONError, RequestException, Timeout
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -38,9 +38,6 @@ from .util import log_lazy_data as lf
 
 if TYPE_CHECKING:
     from .component import AuthComponent
-
-
-MAX_TOKEN_LENGTH = 250
 
 
 class OAuthHelper:
@@ -122,11 +119,13 @@ class OAuthHelper:
         *,
         core: CoreComponent = inject.arg(),
     ) -> tuple[OAuthPToken, OAuthAToken | None] | tuple[None, None]:
-        ptoken_id = _password_token_hash_cache(
-            username,
-            password,
-            self.options.get("client.id"),
-        )
+        client_secret = self.options.get("client.secret")
+        assert client_secret is not None
+        ptoken_id = hmac_digest(
+            _ptoken_derive_key(client_secret),
+            f"{username}:{password}".encode(),
+            "sha256",
+        ).hex()
 
         lp = _ptoken_log_prefix(ptoken_id)
 
@@ -279,20 +278,19 @@ class OAuthHelper:
         *,
         con: sa.Connection | None = None,
     ) -> OAuthAToken:
-        if len(access_token) > MAX_TOKEN_LENGTH:
-            token_id = "sha512:" + sha512(access_token.encode("utf-8")).hexdigest()
-        else:
-            token_id = "raw:" + access_token
+        token_id = sha256(access_token.encode("utf-8")).hexdigest()
 
-        lp = _atoken_log_prefix(token_id)
+        lp = _atoken_log_prefix(access_token)
 
-        with DBSession.no_autoflush:
-            atoken = (
-                OAuthAToken.filter_by(id=token_id).options(defer(OAuthAToken.data)).one_or_none()
-            )
+        atoken = DBSession.scalars(
+            sa.select(OAuthAToken)
+            .where(OAuthAToken.id == token_id)
+            .options(defer(OAuthAToken.data))
+            .execution_options(autoflush=False)
+        ).one_or_none()
 
         if atoken is not None:
-            logger.debug("%s: Read from cache", lp)
+            logger.debug("%s: Read from cache, id=%s", lp, token_id)
         else:
             try:
                 tdata = self._server_request("introspection", {"token": access_token})
@@ -315,7 +313,7 @@ class OAuthHelper:
                 if not set(self.options["scope"]).issubset(token_scope):
                     raise InvalidScopeException()
 
-            logger.debug("%s: Adding to cache", lp)
+            logger.debug("%s: Adding to cache, id=%s", lp, token_id)
             atoken = _atoken_upsert(id=token_id, exp=exp, sub=sub, data=tdata, con=con)
             if con is None:
                 atoken = DBSession.merge(atoken, load=False)
@@ -723,21 +721,6 @@ class OAuthGrantResponse:
         }
 
 
-@lru_cache(maxsize=256)
-def _password_token_hash_cache(username: str, password: str, salt: str) -> str:
-    # NOTE: If salt kwarg isn't provided, it'll be generated during startup.
-    # Each proccess will have each own password hashes and pairs of tokens.
-
-    # Setting rounds to 5000 removes the rounds number form hashed.
-    return "".join(
-        sha256_crypt.using(salt=salt[:16], rounds=5000)
-        .hash(
-            f"{username}:{password}",
-        )
-        .split("$")[-2:]
-    ).replace(".", "")
-
-
 class OAuthInvalidResponse(Exception):
     def __init__(self, message, response):
         ct = response.headers.get("content-type", "unknown")
@@ -881,6 +864,15 @@ def _atoken_upsert(
     obj = OAuthAToken(id=id, **values)
     make_transient_to_detached(obj)
     return obj
+
+
+@lru_cache(maxsize=1)
+def _ptoken_derive_key(client_secret: str) -> bytes:
+    return hmac_digest(
+        client_secret.encode(),
+        b"nextgisweb:oauth:ptoken",
+        "sha256",
+    )
 
 
 def _ptoken_acquire_lock(ptoken_id: str, *, con: sa.Connection) -> None:
