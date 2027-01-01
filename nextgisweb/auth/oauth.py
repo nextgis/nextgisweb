@@ -3,6 +3,7 @@ from __future__ import annotations
 import itertools
 import re
 from base64 import b64encode
+from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import timedelta
 from functools import lru_cache
@@ -15,14 +16,14 @@ import requests
 import sqlalchemy as sa
 import transaction
 import zope.event
-from passlib.hash import sha256_crypt  # ty: ignore[unresolved-import]
+from passlib.hash import sha256_crypt  # ty: ignore[missing-module-member]
 from pyramid.threadlocal import get_current_request
 from requests.exceptions import ConnectionError, InvalidJSONError, RequestException, Timeout
 from sqlalchemy.dialects.postgresql import insert as pg_insert
-from sqlalchemy.exc import NoResultFound
-from sqlalchemy.orm import defer, joinedload, load_only
+from sqlalchemy.orm import defer, joinedload, load_only, make_transient_to_detached
+from sqlalchemy.orm.attributes import set_committed_value
 
-from nextgisweb.env import DBSession, gettext, gettextf
+from nextgisweb.env import DBSession, gettext, gettextf, inject
 from nextgisweb.lib.config import Option, OptionAnnotations
 from nextgisweb.lib.datetime import utcnow_naive
 from nextgisweb.lib.logging import lazy_str, logger
@@ -113,109 +114,142 @@ class OAuthHelper:
 
         return self.options["server.auth_endpoint"] + "?" + urlencode(qs)
 
-    def authorize_credentials(self, username, password, *, return_tpair=False):
+    @inject()
+    def authorize_credentials(
+        self,
+        username: str,
+        password: str,
+        *,
+        core: CoreComponent = inject.arg(),
+    ) -> tuple[OAuthPToken, OAuthAToken | None] | tuple[None, None]:
+        ptoken_id = _password_token_hash_cache(
+            username,
+            password,
+            self.options.get("client.id"),
+        )
+
+        lp = _ptoken_log_prefix(ptoken_id)
+
+        ptoken = DBSession.scalars(
+            sa.select(OAuthPToken)
+            .where(OAuthPToken.id == ptoken_id)
+            .options(joinedload(OAuthPToken.user))
+        ).one_or_none()
+
         now = current_tstamp()
+        must_reissue = False
+        atoken = None
 
-        client_id = self.options.get("client.id")
-        ptoken_id = _password_token_hash_cache(username, password, client_id)
-
-        atoken, tpair = None, None
-        user = None
-
-        try:
-            attrs = [
-                OAuthPToken.tstamp,
-                OAuthPToken.access_exp,
-                OAuthPToken.user_id,
-            ] + (
-                [
-                    OAuthPToken.access_token,
-                    OAuthPToken.refresh_token,
-                    OAuthPToken.refresh_exp,
-                ]
-                if return_tpair
-                else []
-            )
-
-            query = (
-                DBSession.query(OAuthPToken)
-                .options(
-                    load_only(*attrs),
-                )
-                .where(OAuthPToken.id == ptoken_id)
-                .options(
-                    joinedload(OAuthPToken.user).options(
-                        load_only(User.keyname, User.oauth_tstamp)
+        if ptoken is not None and ptoken.access_exp < now:
+            with core.engine.begin() as con:
+                # Acquire the lock and refresh
+                _ptoken_acquire_lock(ptoken_id, con=con)
+                row = (
+                    con.execute(
+                        sa.select(
+                            OAuthPToken.tstamp,
+                            OAuthPToken.access_token,
+                            OAuthPToken.access_exp,
+                            OAuthPToken.refresh_token,
+                            OAuthPToken.refresh_exp,
+                        ).where(OAuthPToken.id == ptoken_id)
                     )
+                    .mappings()
+                    .one_or_none()
                 )
-            )
 
-            ptoken = query.one()
-            user = ptoken.user
+                assert row is not None, "OAuthPToken disappeared after acquiring lock"
 
+                now = current_tstamp()
+                ptoken_attrs = None
+
+                if row["access_exp"] >= now:
+                    logger.debug("%s: Refreshed by another transaction", lp)
+                    ptoken_attrs = dict(row)
+                elif row["refresh_exp"] < now:
+                    logger.debug("%s: Refresh token expired", lp)
+                    must_reissue = True
+                else:
+                    logger.debug("%s: Refreshing token pair", lp)
+                    try:
+                        tpair = self.grant_type_refresh_token(
+                            row["refresh_token"],
+                            row["access_token"],
+                        )
+                    except OAuthATokenRefreshException:
+                        logger.debug("%s: Failed to refresh", lp)
+                        must_reissue = True
+                    else:
+                        logger.debug("%s: Successfully refreshed", lp)
+
+                        ptoken_attrs = {"tstamp": now, **tpair._ptoken_attrs()}
+                        atoken = self.query_introspection(tpair.access_token, con=con)
+                        ptoken_attrs["access_exp"] = atoken.exp
+
+                        con.execute(
+                            sa.update(OAuthPToken)
+                            .where(OAuthPToken.id == ptoken_id)
+                            .values(**ptoken_attrs)
+                        )
+
+            # Update main session state after the auxiliary transaction commits
+            if ptoken_attrs is not None:
+                for k, v in ptoken_attrs.items():
+                    set_committed_value(ptoken, k, v)
+            if atoken is not None:
+                atoken = DBSession.merge(atoken, load=False)
+
+        assert ptoken is None or must_reissue or ptoken.access_exp >= now
+
+        if ptoken is not None:
+            ptoken_user = ptoken.user
             logger.debug(
-                "OAuthPToken(%s): bound to User(id=%d, keyname=%s), %s",
-                lf(ptoken_id),
-                user.id,
-                user.keyname,
+                "%s: Bound to User(id=%d, keyname=%s), %s",
+                lp,
+                ptoken_user.id,
+                ptoken_user.keyname,
                 _lf_exp((ptoken, now)),
             )
 
-        except NoResultFound:
-            logger.debug("OAuthPToken(%s) not found", lf(ptoken_id))
-            try:
-                ptoken = OAuthPToken(id=ptoken_id)
-                tpair = self.grant_type_password(username, password)
-            except OAuthPasswordGrantTypeException:
-                return (None, None)
-        else:
-            if ptoken.access_exp < now:
-                if ptoken.refresh_exp > now:
-                    logger.debug("OAuthPToken(%s): refreshing token pair", lf(ptoken_id))
+        if ptoken is None or must_reissue:
+            logger.debug("%s: Requesting new token pair", lp)
 
-                    if not return_tpair:
-                        # There is no way to tell SA to load two columns
-                        # simultaneously, so we load them manually.
-                        access_token, refresh_token = DBSession.execute(
-                            sa.select(
-                                OAuthPToken.access_token,
-                                OAuthPToken.refresh_token,
-                            ).where(OAuthPToken.id == ptoken_id)
-                        ).one()
-                    else:
-                        access_token = ptoken.access_token
-                        refresh_token = ptoken.refresh_token
+            # The caller is responsible for populating OAuthPToken.user, so it cannot easily be
+            # written in an independent transaction as a user may not yet exist. Under the current
+            # approach, a newly registered user (or a token with an expired refresh token) is
+            # committed only at the end of the request, which may take some time, and locks the
+            # relevant rows until then. This could be improved, but it appears to be rare cases.
 
-                    try:
-                        tpair = self.grant_type_refresh_token(refresh_token, access_token)
-                    except OAuthATokenRefreshException:
-                        # Will try to obtain new tpair
-                        # TODO: Add test case for that
-                        pass
+            # Acquire the lock and refresh
+            _ptoken_acquire_lock(ptoken_id, con=DBSession.connection())
+            ptoken = DBSession.get(
+                OAuthPToken,
+                ptoken_id,
+                populate_existing=True,
+            )
 
-                if tpair is None:
-                    logger.debug("OAuthPToken(%s): requesting new token pair", lf(ptoken_id))
-                    try:
-                        tpair = self.grant_type_password(username, password)
-                    except OAuthPasswordGrantTypeException:
-                        return (None, None)
+            now = current_tstamp()
 
-        if tpair:
-            ptoken.tstamp = now
-            ptoken.access_token = tpair.access_token
-            ptoken.access_exp = tpair.access_exp
-            ptoken.refresh_token = tpair.refresh_token
-            ptoken.refresh_exp = tpair.refresh_exp
+            if ptoken is None or ptoken.access_exp < now:
+                logger.debug("%s: Requesting new access and refresh tokens", lp)
 
-            # We don't trust expires_in from the grant response
-            atoken = self.query_introspection(tpair.access_token)
-            ptoken.access_exp = atoken.exp
+                try:
+                    tpair = self.grant_type_password(username, password)
+                except OAuthPasswordGrantTypeException:
+                    return (None, None)
 
-        ptoken.persist()
+                ptoken = ptoken or OAuthPToken(id=ptoken_id).persist()
+                ptoken.tstamp = now
+                for k, v in tpair._ptoken_attrs().items():
+                    setattr(ptoken, k, v)
+
+                atoken = self.query_introspection(tpair.access_token)
+                ptoken.access_exp = atoken.exp
+
         return (ptoken, atoken)
 
-    def grant_type_password(self, username, password):
-        params = dict(username=username, password=password)
+    def grant_type_password(self, username, password) -> OAuthGrantResponse:
+        params = {"username": username, "password": password}
         if scope := self.options.get("scope"):
             params["scope"] = " ".join(scope)
 
@@ -225,81 +259,66 @@ class OAuthHelper:
             logger.warning("Password grant type failed: %s", exc.code)
             raise OAuthPasswordGrantTypeException()
 
-    def grant_type_authorization_code(self, code, redirect_uri):
+    def grant_type_authorization_code(self, code, redirect_uri) -> OAuthGrantResponse:
         return self._token_request(
-            "authorization_code", dict(redirect_uri=redirect_uri, code=code)
+            "authorization_code", {"redirect_uri": redirect_uri, "code": code}
         )
 
-    def grant_type_refresh_token(self, refresh_token, access_token):
+    def grant_type_refresh_token(self, refresh_token, access_token) -> OAuthGrantResponse:
         try:
             return self._token_request(
-                "refresh_token", dict(refresh_token=refresh_token, access_token=access_token)
+                "refresh_token", {"refresh_token": refresh_token, "access_token": access_token}
             )
         except OAuthErrorResponse as exc:
             logger.warning("Token refresh failed: %s", exc.code)
             raise OAuthATokenRefreshException()
 
-    def query_introspection(self, access_token):
+    def query_introspection(
+        self,
+        access_token: str,
+        *,
+        con: sa.Connection | None = None,
+    ) -> OAuthAToken:
         if len(access_token) > MAX_TOKEN_LENGTH:
             token_id = "sha512:" + sha512(access_token.encode("utf-8")).hexdigest()
         else:
             token_id = "raw:" + access_token
 
+        lp = _atoken_log_prefix(token_id)
+
         with DBSession.no_autoflush:
             atoken = (
-                OAuthAToken.filter_by(id=token_id)
-                .options(
-                    defer(OAuthAToken.data),
-                )
-                .first()
+                OAuthAToken.filter_by(id=token_id).options(defer(OAuthAToken.data)).one_or_none()
             )
 
         if atoken is not None:
-            logger.debug("OAuthAToken(%s): read from cache", lf(access_token))
+            logger.debug("%s: Read from cache", lp)
         else:
             try:
-                tdata = self._server_request("introspection", dict(token=access_token))
+                tdata = self._server_request("introspection", {"token": access_token})
             except OAuthErrorResponse as exc:
-                logger.warning("Token verification failed: %s", exc.code)
-                return None  # TODO: Use custom exception here instead of None
+                logger.warning("%s: Token verification failed: %s", lp, exc.code)
+                raise
 
             if "exp" in tdata:
                 exp = int(tdata["exp"])
             elif opt_expires_in := self.options["server.access_expires_in"]:
                 exp = current_tstamp() + opt_expires_in.total_seconds()
             else:
-                logger.warning("Token verification failed: missing 'exp' key")
-                return None  # TODO: Use custom exception here instead of None
+                logger.warning("%s: Token verification failed: missing 'exp' key", lp)
+                raise InvalidTokenException()
+
+            sub = str(tdata[self.options["profile.subject.attr"]])
 
             if self.options.get("scope") is not None:
                 token_scope = set(tdata["scope"].split(" ")) if "scope" in tdata else set()
                 if not set(self.options["scope"]).issubset(token_scope):
                     raise InvalidScopeException()
 
-            stmt = pg_insert(OAuthAToken).values(
-                [
-                    dict(
-                        id=token_id,
-                        exp=exp,
-                        sub=str(tdata[self.options["profile.subject.attr"]]),
-                        data=tdata,
-                    )
-                ]
-            )
-            stmt = stmt.on_conflict_do_update(
-                index_elements=[OAuthAToken.id],
-                set_=dict(exp=stmt.excluded.exp, sub=stmt.excluded.sub, data=stmt.excluded.data),
-            ).returning(OAuthAToken)
-            stmt = (
-                sa.select(OAuthAToken)
-                .from_statement(stmt)
-                .execution_options(populate_existing=True)
-            )
-
-            with DBSession.no_autoflush:
-                atoken = DBSession.execute(stmt).scalar()
-
-            logger.debug("OAuthAToken(%s): adding to cache", lf(access_token))
+            logger.debug("%s: Adding to cache", lp)
+            atoken = _atoken_upsert(id=token_id, exp=exp, sub=sub, data=tdata, con=con)
+            if con is None:
+                atoken = DBSession.merge(atoken, load=False)
 
         return atoken
 
@@ -386,7 +405,7 @@ class OAuthHelper:
                 f"OAuth user synchronization is not implemented on {st} server"
             )
 
-        params = dict(instance_guid=CoreComponent.current().instance_id)
+        params = {"instance_guid": CoreComponent.current().instance_id}
         s = self.options["client.id"] + ":" + self.options["client.secret"]
         token = b64encode(s.encode()).decode("ascii")
         oauth_tstamp = utcnow_naive()
@@ -456,8 +475,8 @@ class OAuthHelper:
         authorization = None
         verify = not self.options["server.insecure"]
 
-        log_reqid = token_hex(4)
-        logger.debug("Request(%s): > %s %s", log_reqid, method.upper(), url)
+        lp = f"Request({token_hex(4)})"
+        logger.debug("%s: > %s %s", lp, method.upper(), url)
 
         if access_token is None:
             if client_id := self.options.get("client.id"):
@@ -468,9 +487,9 @@ class OAuthHelper:
                 authorization = (client_id, client_secret)
         else:
             headers["Authorization"] = f"Bearer {access_token}"
-            logger.debug("Request(%s): Bearer %s", log_reqid, lf(access_token))
+            logger.debug("%s: Bearer %s", lp, lf(access_token))
 
-        logger.debug("Request(%s): > %s", log_reqid, lf(params))
+        logger.debug("%s: > %s", lp, lf(params))
         response = getattr(requests, method.lower())(
             url,
             params,
@@ -481,8 +500,8 @@ class OAuthHelper:
         )
 
         logger.debug(
-            "Request(%s): < %d %s; %d bytes; %s",
-            log_reqid,
+            "%s: < %d %s; %d bytes; %s",
+            lp,
             response.status_code,
             response.reason,
             len(response.content),
@@ -491,7 +510,7 @@ class OAuthHelper:
 
         try:
             result = response.json()
-            logger.debug("Request(%s): < %s", log_reqid, lf(result))
+            logger.debug("%s: < %s", lp, lf(result))
         except InvalidJSONError:
             raise OAuthInvalidResponse("JSON decode error", response)
 
@@ -503,7 +522,7 @@ class OAuthHelper:
 
         return result
 
-    def _token_request(self, grant_type, params):
+    def _token_request(self, grant_type, params) -> OAuthGrantResponse:
         data = self._server_request("token", dict(grant_type=grant_type, **params))
         now = current_tstamp()
         return OAuthGrantResponse(
@@ -523,7 +542,7 @@ class OAuthHelper:
         if self.options["server.userinfo_endpoint"] and access_token is not None:
             tdata = self._server_request(
                 "userinfo",
-                dict(),
+                {},
                 default_method="GET",
                 access_token=access_token,
             )
@@ -606,7 +625,7 @@ class OAuthHelper:
                     )
                     user.member_of.extend(grp_add)
                 if len(grp_add) != len(mof):
-                    miss = mof.difference(set(g.keyname.lower() for g in grp_add))
+                    miss = mof.difference({g.keyname.lower() for g in grp_add})
                     logger.warning(
                         "Unmatched groups for user '%s': %s.",
                         user.keyname,
@@ -695,9 +714,17 @@ class OAuthGrantResponse:
     refresh_token: str
     refresh_exp: int
 
+    def _ptoken_attrs(self) -> dict:
+        return {
+            "access_token": self.access_token,
+            "access_exp": self.access_exp,
+            "refresh_token": self.refresh_token,
+            "refresh_exp": self.refresh_exp,
+        }
+
 
 @lru_cache(maxsize=256)
-def _password_token_hash_cache(username, password, salt):
+def _password_token_hash_cache(username: str, password: str, salt: str) -> str:
     # NOTE: If salt kwarg isn't provided, it'll be generated during startup.
     # Each proccess will have each own password hashes and pairs of tokens.
 
@@ -803,7 +830,7 @@ def _member_of_traverse(data, path):
 
 
 def _member_of_from_token(tdata, key):
-    return set(v.lower() for v in _member_of_traverse(tdata, key.split(".")))
+    return {v.lower() for v in _member_of_traverse(tdata, key.split("."))}
 
 
 @lazy_str
@@ -814,3 +841,50 @@ def _lf_exp(value):
         return "expires in %ds" % (access_exp - now)
     else:
         return "expired %ds ago" % (now - access_exp)
+
+
+@lazy_str
+def _atoken_log_prefix(id: str):
+    return f"AToken({lf(id)})"
+
+
+@lazy_str
+def _ptoken_log_prefix(id: str):
+    return f"PToken({lf(id)})"
+
+
+@inject()
+def _atoken_upsert(
+    *,
+    id: str,
+    exp: int,
+    sub: str,
+    data: dict,
+    con: sa.Connection | None = None,
+    core: CoreComponent = inject.arg(),
+) -> OAuthAToken:
+    """Upsert an access token and return a detached ORM instance."""
+
+    values = {"exp": exp, "sub": sub, "data": data}
+    si = pg_insert(OAuthAToken).values(id=id, **values)
+
+    excluded = {a: si.excluded[a] for a in values}
+    su = si.on_conflict_do_update(
+        index_elements=[OAuthAToken.id],
+        set_=excluded,
+        where=sa.or_(*(getattr(OAuthAToken, a).is_distinct_from(v) for a, v in excluded.items())),
+    )
+
+    with core.engine.begin() if con is None else nullcontext(con) as con:
+        con.execute(su)
+
+    obj = OAuthAToken(id=id, **values)
+    make_transient_to_detached(obj)
+    return obj
+
+
+def _ptoken_acquire_lock(ptoken_id: str, *, con: sa.Connection) -> None:
+    con.execute(
+        sa.text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+        {"key": f"oauth_ptoken:{ptoken_id}"},
+    )

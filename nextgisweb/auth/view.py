@@ -33,7 +33,7 @@ from . import permission
 from .component import AuthComponent
 from .exception import ALinkException, InvalidCredentialsException
 from .model import Group, User
-from .oauth import AuthorizationException, InvalidTokenException, TeamMembershipRequiredException
+from .oauth import AuthorizationException, TeamMembershipRequiredException
 from .policy import AP_ALINK, AP_OAUTH_AC, AuthState, OnUserLogin
 from .util import reset_slg_cookie, sync_ulg_cookie
 
@@ -172,8 +172,6 @@ def oauth(request: Request):
     elif "code" in request.params and "state" in request.params:
         tpair = oaserver.grant_type_authorization_code(request.params["code"], oauth_url)
         atoken = oaserver.query_introspection(tpair.access_token)
-        if atoken is None:
-            raise InvalidTokenException()
 
         # Extract data from state named cookie
         state_query_param = request.params["state"]

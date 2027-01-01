@@ -12,7 +12,7 @@ from sqlalchemy.orm import load_only
 from zope.event import notify
 from zope.interface import implementer
 
-from nextgisweb.env import DBSession
+from nextgisweb.env import DBSession, inject
 from nextgisweb.lib.apitype import declare_enum
 from nextgisweb.lib.config import Option, OptionAnnotations
 from nextgisweb.lib.logging import logger
@@ -199,7 +199,8 @@ class SecurityPolicy:
             if result is not None:
                 return result
 
-    def _try_session(self, request: Request, *, now):
+    @inject()
+    def _try_session(self, request: Request, *, now: int, core: CoreComponent = inject.arg()):
         session = request.session
         if (state_dict := session.get("auth.state")) is None:
             if self.refresh_session:
@@ -210,27 +211,21 @@ class SecurityPolicy:
 
         if state.prv in (AP_OAUTH_AC, AP_OAUTH_PW):
             if state.exp <= now or self.refresh_session:
-                # To avoid issues with concurrent token refreshes, particularly
-                # with NextGIS ID On-Premise, we implement a lock and adjust the
-                # session keys.
-
                 session_id = request.session.id
-                with request.env.component(CoreComponent).engine.connect() as con, con.begin():
-                    con.execute(
-                        sa.text("SELECT pg_advisory_xact_lock(hashtext((:sid)::text))"),
-                        dict(sid=f"auth_oauth_{session_id}"),
-                    )
+                access_token_cur = session["auth.access_token"]
 
-                    # Another worker may have already refreshed it, so a
-                    # double-check is necessary.
-                    access_token_double_check = con.execute(
-                        sa.select(SessionStore.value).filter_by(
-                            session_id=session_id,
-                            key="auth.access_token",
-                        )
+                with core.engine.begin() as con:
+                    # Acquire a lock and refresh in an independent transaction to prevent concurrent
+                    # updates of the access token by multiple workers. Concurrent token refreshes
+                    # are not handled correctly by NextGIS ID.
+                    access_token_new = con.execute(
+                        sa.select(SessionStore.value)
+                        .filter_by(session_id=session_id, key="auth.access_token")
+                        .with_for_update()
                     ).scalar()
 
-                    if session["auth.access_token"] != access_token_double_check:
+                    if access_token_cur != access_token_new:
+                        # Another worker has already refreshed the token
                         refresh_success = True
                     else:
                         try:
@@ -245,9 +240,9 @@ class SecurityPolicy:
                                 .values(value=sa.bindparam("v"))
                                 .filter_by(session_id=session_id, key=sa.bindparam("k")),
                                 [
-                                    dict(k="auth.state", v=state.to_dict()),
-                                    dict(k="auth.access_token", v=tpair.access_token),
-                                    dict(k="auth.refresh_token", v=tpair.refresh_token),
+                                    {"k": "auth.state", "v": state.to_dict()},
+                                    {"k": "auth.access_token", "v": tpair.access_token},
+                                    {"k": "auth.refresh_token", "v": tpair.refresh_token},
                                 ],
                             )
                         except OAuthATokenRefreshException:
@@ -300,7 +295,7 @@ class SecurityPolicy:
             except ValueError:
                 raise InvalidAuthorizationHeader()
 
-            user, prv, _ = self._validate_credentials(username, password)
+            user, prv, _ = self._validate_credentials(username, password, return_tpair=False)
             if user.id is None:
                 DBSession.flush()
             return AuthResult(user.id, AM_BASIC, prv)
@@ -320,7 +315,7 @@ class SecurityPolicy:
 
         raise InvalidCredentialsException()
 
-    def _validate_credentials(self, username, password, *, return_tpair=False):
+    def _validate_credentials(self, username: str, password: str, *, return_tpair: bool):
         user = None
         prv = None
         tpair = None
@@ -348,9 +343,7 @@ class SecurityPolicy:
         # Step 2: Authentication with OAuth password if enabled
 
         if user is None and self.oauth is not None and self.oauth.password:
-            ptoken, atoken = self.oauth.authorize_credentials(
-                username, password, return_tpair=return_tpair
-            )
+            ptoken, atoken = self.oauth.authorize_credentials(username, password)
 
             if ptoken is not None:
                 # An atoken may or may not be loaded by authorize_credentials,
